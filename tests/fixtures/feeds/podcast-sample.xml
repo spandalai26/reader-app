@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+  <channel>
+    <title>Example Podcast</title>
+    <link>https://example.com/podcast</link>
+    <description>Sample podcast feed with audio enclosures.</description>
+    <item>
+      <title>Episode 42: SQLite &amp; IndexedDB in Practice</title>
+      <guid>ep-42-guid</guid>
+      <pubDate>Sun, 13 Dec 2026 08:00:00 GMT</pubDate>
+      <itunes:duration>01:12:30</itunes:duration>
+      <enclosure url="https://example.com/audio/ep-42.mp3" length="69600000" type="audio/mpeg"/>
+    </item>
+  </channel>
+</rss>

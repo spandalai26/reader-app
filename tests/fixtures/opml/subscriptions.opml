@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head>
+    <title>Reader Sample Subscriptions</title>
+  </head>
+  <body>
+    <outline text="Engineering" title="Engineering">
+      <outline type="rss" text="Example RSS Blog" title="Example RSS Blog" xmlUrl="https://example.com/rss.xml" htmlUrl="https://example.com/" />
+      <outline type="rss" text="Example Podcast" title="Example Podcast" xmlUrl="https://example.com/podcast.xml" htmlUrl="https://example.com/podcast" />
+    </outline>
+    <outline text="Video" title="Video">
+      <outline type="rss" text="Example Channel" title="Example Channel" xmlUrl="https://www.youtube.com/feeds/videos.xml?channel_id=UC_x5XG1OV2P6uZZ5FSM9Ttw" htmlUrl="https://www.youtube.com/@ExampleChannel" />
+    </outline>
+  </body>
+</opml>

@@ -1,0 +1,31 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: reader_postgres
+    environment:
+      POSTGRES_USER: reader
+      POSTGRES_PASSWORD: reader_dev_password
+      POSTGRES_DB: reader_dev
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - reader_pgdata:/var/lib/postgresql/data
+      - ./apps/api/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reader -d reader_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: reader_mailpit
+    ports:
+      - "1025:1025" # SMTP test sink
+      - "8025:8025" # Web UI for inspecting test newsletters
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+
+volumes:
+  reader_pgdata:

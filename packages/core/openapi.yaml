@@ -1,0 +1,573 @@
+openapi: 3.1.0
+info:
+  title: Reader Core & Cross-Device Sync API
+  version: 0.1.0
+  description: >
+    Platform-agnostic REST & Delta Sync contract shared across Web/PWA, Desktop (Tauri),
+    and Mobile clients. Supports dual-mode authentication (HttpOnly session cookies and
+    scoped Bearer tokens) and payload-tiered delta sync.
+
+servers:
+  - url: /api/v1
+    description: Default API prefix
+
+security:
+  - SessionCookie: []
+  - BearerToken: []
+
+components:
+  securitySchemes:
+    SessionCookie:
+      type: apiKey
+      in: cookie
+      name: reader_session
+    BearerToken:
+      type: http
+      scheme: bearer
+      description: Personal Access Token with scopes (e.g., sync:rw, ingest:write, admin)
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+
+    BadgeCounts:
+      type: object
+      required: [unseen_total, unread_total, by_node]
+      properties:
+        unseen_total:
+          type: integer
+        unread_total:
+          type: integer
+        by_node:
+          type: array
+          items:
+            type: object
+            required: [node_id, unseen_count, unread_count]
+            properties:
+              node_id:
+                type: string
+                format: uuid
+              unseen_count:
+                type: integer
+              unread_count:
+                type: integer
+
+    EntryMetadata:
+      type: object
+      description: Lightweight metadata tier (< 50 KB per sync page) excluding heavy HTML bodies
+      required:
+        - id
+        - source_id
+        - title
+        - media_type
+        - published_at
+        - unseen
+        - unread
+        - favorite
+        - read_later
+        - sync_seq
+      properties:
+        id:
+          type: string
+          format: uuid
+        source_id:
+          type: string
+          format: uuid
+        canonical_url:
+          type: string
+          nullable: true
+        title:
+          type: string
+        author:
+          type: string
+          nullable: true
+        summary:
+          type: string
+          nullable: true
+        media_type:
+          type: string
+          enum: [article, newsletter, video, podcast]
+        enclosure_url:
+          type: string
+          nullable: true
+        enclosure_mime:
+          type: string
+          nullable: true
+        duration_sec:
+          type: integer
+          nullable: true
+        is_short:
+          type: boolean
+        is_confirmation_email:
+          type: boolean
+        published_at:
+          type: string
+          format: date-time
+        unseen:
+          type: boolean
+        unread:
+          type: boolean
+        favorite:
+          type: boolean
+        read_later:
+          type: boolean
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+          nullable: true
+        playback_position_sec:
+          type: integer
+        playback_speed:
+          type: number
+        completed:
+          type: boolean
+        node_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        sync_seq:
+          type: integer
+          format: int64
+
+    EntryHydratedBody:
+      type: object
+      description: Heavy payload tier fetched on demand or cached selectively offline
+      required: [id, content_html, content_text]
+      properties:
+        id:
+          type: string
+          format: uuid
+        content_html:
+          type: string
+          nullable: true
+        content_text:
+          type: string
+          nullable: true
+        extracted_html:
+          type: string
+          nullable: true
+        translated_html:
+          type: string
+          nullable: true
+        translated_lang:
+          type: string
+          nullable: true
+
+    SyncMutation:
+      type: object
+      required: [mutation_id, entity_type, entity_id, op, client_timestamp]
+      properties:
+        mutation_id:
+          type: string
+          format: uuid
+          description: Client-generated UUID for 7-day replay idempotency
+        entity_type:
+          type: string
+          enum: [entry_state, entry_node, source, node, annotation]
+        entity_id:
+          type: string
+          format: uuid
+        op:
+          type: string
+          enum:
+            - mark_seen
+            - set_unread
+            - set_favorite
+            - set_read_later
+            - set_rating
+            - update_playback
+            - add_node
+            - remove_node
+            - upsert_annotation
+            - delete_annotation
+            - unsubscribe_source
+        client_timestamp:
+          type: string
+          format: date-time
+        payload:
+          type: object
+          additionalProperties: true
+
+    SyncMutationAck:
+      type: object
+      required: [mutation_id, status, applied_sync_seq]
+      properties:
+        mutation_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [applied, duplicate_ignored, conflict_merged]
+        applied_sync_seq:
+          type: integer
+          format: int64
+        resolved_state:
+          type: object
+          additionalProperties: true
+
+    DeltaSyncResponse:
+      type: object
+      required: [next_cursor, has_more, entries, sources, nodes, annotations]
+      properties:
+        next_cursor:
+          type: integer
+          format: int64
+        has_more:
+          type: boolean
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/EntryMetadata'
+        sources:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        nodes:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        annotations:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+
+paths:
+  /auth/session:
+    get:
+      summary: Resolve active user session (supports AUTH_MODE=local auto-login)
+      responses:
+        '200':
+          description: Active user profile and auth mode
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user_id, display_name, auth_mode]
+                properties:
+                  user_id:
+                    type: string
+                    format: uuid
+                  display_name:
+                    type: string
+                  auth_mode:
+                    type: string
+                    enum: [local, multi_user]
+
+  /auth/tokens:
+    post:
+      summary: Issue a scoped Personal Access Token for Shortcuts or Mobile Share Sheet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, scopes]
+              properties:
+                name:
+                  type: string
+                scopes:
+                  type: array
+                  items:
+                    type: string
+                    enum: [sync:rw, ingest:write, admin]
+      responses:
+        '201':
+          description: Token created (raw token shown once)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, token, scopes]
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  token:
+                    type: string
+                  scopes:
+                    type: array
+                    items:
+                      type: string
+
+  /badges:
+    get:
+      summary: Fast indexed unseen and unread badge counts (< 10ms)
+      responses:
+        '200':
+          description: Current badge totals
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadgeCounts'
+
+  /sync/delta:
+    get:
+      summary: Fetch incremental metadata changes since cursor (sync_seq)
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+            default: 0
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 200
+      responses:
+        '200':
+          description: Incremental state delta ordered by sync_seq ASC
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeltaSyncResponse'
+
+  /sync/mutations:
+    post:
+      summary: Submit offline client mutations with idempotency and conflict resolution
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mutations]
+              properties:
+                mutations:
+                  type: array
+                  maxItems: 250
+                  items:
+                    $ref: '#/components/schemas/SyncMutation'
+      responses:
+        '200':
+          description: Per-mutation acknowledgements and resolved states
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [results]
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SyncMutationAck'
+
+  /entries/{entryId}/body:
+    get:
+      summary: Hydrate full sanitized HTML/text body for an entry on demand
+      parameters:
+        - name: entryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Hydrated entry content
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntryHydratedBody'
+
+  /entries/save-url:
+    post:
+      summary: Save a single URL (used by Web quick-add, Shortcuts, and Mobile Share Sheet)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url:
+                  type: string
+                  format: uri
+                node_ids:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+                read_later:
+                  type: boolean
+                  default: true
+      responses:
+        '201':
+          description: URL queued or saved as an entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntryMetadata'
+
+  /sources/discover:
+    post:
+      summary: Auto-detect RSS/Atom/YouTube/Podcast feeds from a webpage or handle URL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url:
+                  type: string
+                  format: uri
+      responses:
+        '200':
+          description: Discovered candidate feeds
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [candidates]
+                properties:
+                  candidates:
+                    type: array
+                    items:
+                      type: object
+                      required: [feed_url, title, kind]
+                      properties:
+                        feed_url:
+                          type: string
+                        title:
+                          type: string
+                        kind:
+                          type: string
+
+  /opml/import:
+    post:
+      summary: Import subscriptions and graph tags from an OPML XML file
+      requestBody:
+        required: true
+        content:
+          application/xml:
+            schema:
+              type: string
+      responses:
+        '200':
+          description: Import summary
+
+  /opml/export:
+    get:
+      summary: Export all active subscriptions and graph tags as OPML 2.0 XML
+      responses:
+        '200':
+          description: OPML XML document
+          content:
+            application/xml:
+              schema:
+                type: string
+
+  /account/export:
+    get:
+      summary: Download full JSON archival export (subscriptions, entries, tags, ratings, notes)
+      responses:
+        '200':
+          description: Complete portable JSON archive
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [exported_at, version, user, sources, entries, entry_states, nodes, annotations]
+                properties:
+                  exported_at:
+                    type: string
+                    format: date-time
+                  version:
+                    type: string
+                  user:
+                    type: object
+                    additionalProperties: true
+                  sources:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                  entries:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                  entry_states:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                  nodes:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                  node_edges:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                  source_nodes:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                  entry_nodes:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                  filter_rules:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                  annotations:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                  opml_subscriptions:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+                  ingest_addresses:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
+
+  /export/archive.zip:
+    get:
+      summary: Download portable ZIP archive containing account-export.json and subscriptions.opml
+      responses:
+        '200':
+          description: Portable ZIP archive of all user data
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+
+  /account:
+    delete:
+      summary: Permanently delete user account and cascade-delete all user data
+      responses:
+        '204':
+          description: Account and data deleted

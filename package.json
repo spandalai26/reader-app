@@ -1,0 +1,20 @@
+{
+  "name": "reader-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "dev:api": "npm --workspace=apps/api run dev",
+    "dev:web": "npm --workspace=apps/web run dev",
+    "generate:openapi": "npm --workspace=packages/core run generate:openapi",
+    "build:core": "npm --workspace=packages/core run build",
+    "build": "npm --workspace=packages/core run build && npm --workspace=apps/api run build && npm --workspace=apps/web run build",
+    "lint": "biome check .",
+    "typecheck": "npm run build:core && npm --workspace=packages/core run typecheck && npm --workspace=apps/api run typecheck && npm --workspace=apps/web run typecheck",
+    "test": "npm --workspace=packages/core run test && npm --workspace=apps/api run test && npm --workspace=apps/web run test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^1.9.4",
+    "typescript": "^5.7.0"
+  }
+}

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Example RSS Blog</title>
+    <link>https://example.com/</link>
+    <description>Sample RSS 2.0 feed for deterministic parser tests.</description>
+    <item>
+      <title>Building Offline-First Sync Engines</title>
+      <link>https://example.com/posts/offline-sync</link>
+      <guid isPermaLink="false">example-guid-001</guid>
+      <pubDate>Mon, 14 Dec 2026 12:00:00 GMT</pubDate>
+      <author>Ada Lovelace</author>
+      <description><![CDATA[<p>Notes on monotonic cursors and conflict resolution.</p><script>window.__xss=1</script>]]></description>
+    </item>
+    <item>
+      <title>Relative Link &amp; Missing GUID Item</title>
+      <link>/posts/relative-link</link>
+      <description>Tests URL resolution and fallback deduplication hashing.</description>
+    </item>
+  </channel>
+</rss>

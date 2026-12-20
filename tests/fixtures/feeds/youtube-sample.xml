@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns="http://www.w3.org/2005/Atom">
+  <title>Example Channel</title>
+  <yt:channelId>UC_x5XG1OV2P6uZZ5FSM9Ttw</yt:channelId>
+  <entry>
+    <id>yt:video:dQw4w9WgXcQ</id>
+    <yt:videoId>dQw4w9WgXcQ</yt:videoId>
+    <title>Standard Long-Form Video</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=dQw4w9WgXcQ"/>
+    <published>2026-12-14T15:00:00Z</published>
+  </entry>
+  <entry>
+    <id>yt:video:shortVideo123</id>
+    <yt:videoId>shortVideo123</yt:videoId>
+    <title>#shorts Quick Tip</title>
+    <link rel="alternate" href="https://www.youtube.com/shorts/shortVideo123"/>
+    <published>2026-12-15T10:00:00Z</published>
+  </entry>
+</feed>

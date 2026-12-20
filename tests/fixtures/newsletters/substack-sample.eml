@@ -1,0 +1,21 @@
+From: "Weekly Dispatch" <dispatch@example.substack.com>
+To: token123@ingest.example.com
+Subject: Weekly Dispatch #18
+List-ID: <dispatch.example.substack.com>
+Message-ID: <msg-18@example.substack.com>
+MIME-Version: 1.0
+Content-Type: text/html; charset="UTF-8"
+
+<html>
+  <body style="background-color: #ffffff; width: 1200px;">
+    <table width="900">
+      <tr>
+        <td>
+          <h2>Weekly Dispatch #18</h2>
+          <p>Clean newsletter content for sanitization and responsive layout testing.</p>
+          <img src="https://example.com/pixel.gif" width="1" height="1" alt="" />
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

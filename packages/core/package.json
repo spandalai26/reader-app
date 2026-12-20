@@ -1,0 +1,26 @@
+{
+  "name": "@reader/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "generate:openapi": "openapi-typescript openapi.yaml -o src/generated/openapi.ts",
+    "build": "tsc -p tsconfig.json --noEmit false --declaration --emitDeclarationOnly false",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test src/*.test.ts"
+  },
+  "dependencies": {
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.6.1"
+  }
+}
