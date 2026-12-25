@@ -125,6 +125,30 @@ export function applyToggleReadToList(
   return { entries: nextEntries, nextUnread };
 }
 
+/**
+ * Merges paginated entry batches without duplicates while preserving strict
+ * reverse-chronological ordering (published_at DESC, id DESC).
+ */
+export function mergeEntryPages(
+  existing: readonly EntryMetadata[],
+  incoming: readonly EntryMetadata[],
+): EntryMetadata[] {
+  const byId = new Map<string, EntryMetadata>();
+  for (const item of existing) {
+    byId.set(item.id, item);
+  }
+  for (const item of incoming) {
+    byId.set(item.id, item);
+  }
+  return Array.from(byId.values()).sort((a, b) => {
+    const diff = Date.parse(b.published_at) - Date.parse(a.published_at);
+    if (diff !== 0) {
+      return diff;
+    }
+    return b.id.localeCompare(a.id);
+  });
+}
+
 export function formatRelativeTime(isoDate: string, nowMs: number = Date.now()): string {
   const ts = Date.parse(isoDate);
   if (Number.isNaN(ts)) {

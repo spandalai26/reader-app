@@ -10,6 +10,8 @@ interface EntryListProps {
   filterMode: EntryFilterMode;
   collapseDuplicates: boolean;
   loading: boolean;
+  hasMore: boolean;
+  loadingMore: boolean;
   headerTitle: string;
   activeBadgeCount: number;
   badgeLabel: string;
@@ -17,6 +19,7 @@ interface EntryListProps {
   onChangeFilterMode: (mode: EntryFilterMode) => void;
   onToggleCollapseDuplicates: () => void;
   onRefreshAll: () => Promise<void>;
+  onLoadMore: () => Promise<void>;
   onSelectEntry: (entry: EntryMetadata) => void;
   onExternalHandoff: (entry: EntryMetadata) => void;
   onToggleRead: (entry: EntryMetadata) => void;
@@ -29,6 +32,8 @@ export function EntryList({
   filterMode,
   collapseDuplicates,
   loading,
+  hasMore,
+  loadingMore,
   headerTitle,
   activeBadgeCount,
   badgeLabel,
@@ -36,6 +41,7 @@ export function EntryList({
   onChangeFilterMode,
   onToggleCollapseDuplicates,
   onRefreshAll,
+  onLoadMore,
   onSelectEntry,
   onExternalHandoff,
   onToggleRead,
@@ -346,6 +352,24 @@ export function EntryList({
               );
             })}
           </ul>
+        )}
+
+        {hasMore && (
+          <div className="p-3 text-center">
+            <button
+              type="button"
+              disabled={loadingMore}
+              onClick={() => void onLoadMore()}
+              className="w-full rounded-lg border px-3 py-2 text-xs font-semibold disabled:opacity-50"
+              style={{
+                backgroundColor: "var(--bg-elevated)",
+                borderColor: "var(--border-subtle)",
+                color: "var(--text-primary)",
+              }}
+            >
+              {loadingMore ? "Loading older entries…" : "Load more entries"}
+            </button>
+          </div>
         )}
       </div>
 

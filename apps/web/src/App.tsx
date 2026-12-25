@@ -20,8 +20,11 @@ import {
   applyScrollPastBatch,
   applyToggleReadToList,
   getAdjacentEntryId,
+  mergeEntryPages,
   resolveKeyboardShortcut,
 } from "./reader-logic.ts";
+
+const PAGE_SIZE = 50;
 
 const storage = createDexieStorageRepository();
 const api = createReaderApiClient({
@@ -44,6 +47,8 @@ export function App() {
   const [theme, setTheme] = useState<"light" | "dark" | "system">("system");
 
   const [loading, setLoading] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [offlineBanner, setOfflineBanner] = useState<string | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [opmlModalOpen, setOpmlModalOpen] = useState(false);
@@ -78,7 +83,8 @@ export function App() {
           api.listEntries({
             source_id: opts?.sourceId ?? selectedSourceId,
             collapse_duplicates: opts?.collapse ?? collapseDuplicates,
-            limit: 100,
+            limit: PAGE_SIZE,
+            offset: 0,
           }),
           api.getBadges(),
           api.listOpmlSubscriptions(),
@@ -87,6 +93,7 @@ export function App() {
         const ordered = sortEntriesChronologically(fetchedEntries.entries);
         setSources(fetchedSources);
         setEntries(ordered);
+        setHasMore(fetchedEntries.has_more);
         setOpmlSubscriptions(opmlSubs);
         setBadgeMode(badges.badge_mode ?? "unseen");
         setOfflineBanner(null);
@@ -116,6 +123,30 @@ export function App() {
     },
     [selectedSourceId, collapseDuplicates],
   );
+
+  const handleLoadMore = useCallback(async () => {
+    if (loadingMore || !hasMore) {
+      return;
+    }
+    setLoadingMore(true);
+    try {
+      const page = await api.listEntries({
+        source_id: selectedSourceId,
+        collapse_duplicates: collapseDuplicates,
+        limit: PAGE_SIZE,
+        offset: entries.length,
+      });
+      setEntries((prev) => mergeEntryPages(prev, page.entries));
+      setHasMore(page.has_more);
+      await storage.putEntries(page.entries);
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setOfflineBanner(`API error (${err.status}): ${err.message}`);
+      }
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, hasMore, selectedSourceId, collapseDuplicates, entries.length]);
 
   // Hydrate immediately from Dexie IndexedDB, then refresh from API
   useEffect(() => {
@@ -382,6 +413,8 @@ export function App() {
           filterMode={filterMode}
           collapseDuplicates={collapseDuplicates}
           loading={loading}
+          hasMore={hasMore}
+          loadingMore={loadingMore}
           headerTitle={headerTitle}
           activeBadgeCount={badgeSummary.active_count}
           badgeLabel={badgeMode}
@@ -397,6 +430,7 @@ export function App() {
             await Promise.all(sources.map((s) => api.refreshSource(s.id).catch(() => {})));
             await refreshFromServer();
           }}
+          onLoadMore={handleLoadMore}
           onSelectEntry={handleSelectEntry}
           onExternalHandoff={handleExternalHandoff}
           onToggleRead={handleToggleRead}

@@ -6,6 +6,7 @@ import {
   applyScrollPastBatch,
   applyToggleReadToList,
   getAdjacentEntryId,
+  mergeEntryPages,
   resolveKeyboardShortcut,
 } from "./reader-logic.ts";
 
@@ -63,5 +64,22 @@ describe("Web Reader UI logic: scroll-past unseen, explicit read, and J/K/M/S sh
     assert.equal(getAdjacentEntryId(entries, "e1", "next"), "e2");
     assert.equal(getAdjacentEntryId(entries, "e2", "prev"), "e1");
     assert.equal(getAdjacentEntryId(entries, "e3", "next"), "e3");
+  });
+
+  it("merges paginated entry batches without duplicates in strict reverse-chronological order", () => {
+    const page1 = [
+      makeEntry({ id: "e3", published_at: "2026-12-20T15:00:00.000Z" }),
+      makeEntry({ id: "e2", published_at: "2026-12-20T12:00:00.000Z" }),
+    ];
+    const page2 = [
+      makeEntry({ id: "e2", published_at: "2026-12-20T12:00:00.000Z", unread: false }),
+      makeEntry({ id: "e1", published_at: "2026-12-20T09:00:00.000Z" }),
+    ];
+    const merged = mergeEntryPages(page1, page2);
+    assert.deepEqual(
+      merged.map((e) => e.id),
+      ["e3", "e2", "e1"],
+    );
+    assert.equal(merged[1]?.unread, false);
   });
 });
