@@ -12,12 +12,12 @@ A cross-platform, local-first multi-format RSS reader, read-it-later archive, ne
 
 ```text
 apps/
-  api/          # Hono + PostgreSQL REST API, migrations, auth, export/archive
-  web/          # Vite + React 19 Web/PWA client
+  api/          # Hono REST API, pg-boss feed/OPML workers, SSRF HTTP client, parsers, migrations
+  web/          # Vite + React 19 + Tailwind + Dexie.js IndexedDB offline-first PWA
 packages/
-  core/         # Platform-agnostic OpenAPI contract, generated types, and Zod schemas
+  core/         # Pure ES2022 OpenAPI contract, typed API client, read-state machine, storage interfaces
 tests/
-  fixtures/     # Deterministic RSS, Atom, podcast, YouTube, newsletter, HTML, and OPML fixtures
+  fixtures/     # Deterministic RSS, Atom, JSON Feed, podcast, YouTube, newsletter, HTML, and OPML fixtures
 ```
 
 ## Prerequisites
@@ -40,20 +40,29 @@ tests/
 
 3. **Start local infrastructure (PostgreSQL 17 + Mailpit):**
    ```bash
-   docker compose up -d
+   docker compose up -d --wait
    ```
-   PostgreSQL automatically applies `apps/api/migrations/0001_init.sql` on first startup. Mailpit exposes SMTP on port `1025` and its web UI on `http://localhost:8025`.
+   Fresh PostgreSQL volumes automatically apply `apps/api/migrations/*.sql` on first startup. Mailpit exposes SMTP on port `1025` and its web UI on `http://localhost:8025`.
 
-4. **Run the development servers:**
+4. **Apply pending database migrations (for existing volumes):**
+   ```bash
+   npm run db:migrate
+   ```
+
+5. **Run the development servers:**
    ```bash
    npm run dev:api
    npm run dev:web
    ```
+   Open `http://localhost:5173` (Vite proxies `/api` and `/health` to `http://localhost:3000`).
 
 ## Scripts
 
 | Command | Description |
 | --- | --- |
+| `npm run db:migrate` | Apply any pending SQL migrations in `apps/api/migrations/` (idempotent) |
+| `npm run dev:api` | Start the Hono API server and `pg-boss` polling worker in watch mode |
+| `npm run dev:web` | Start the Vite React/PWA development server on `http://localhost:5173` |
 | `npm run lint` | Run Biome lint & format checks across the monorepo |
 | `npm run typecheck` | Build `@reader/core` and typecheck all workspaces |
 | `npm run build` | Build `@reader/core`, `@reader/api`, and `@reader/web` |
