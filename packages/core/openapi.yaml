@@ -36,10 +36,16 @@ components:
         message:
           type: string
 
+    BadgeMode:
+      type: string
+      enum: [unseen, unread]
+
     BadgeCounts:
       type: object
       required: [unseen_total, unread_total, by_node]
       properties:
+        badge_mode:
+          $ref: '#/components/schemas/BadgeMode'
         unseen_total:
           type: integer
         unread_total:
@@ -57,6 +63,93 @@ components:
                 type: integer
               unread_count:
                 type: integer
+        by_source:
+          type: array
+          items:
+            type: object
+            required: [source_id, unseen_count, unread_count]
+            properties:
+              source_id:
+                type: string
+                format: uuid
+              unseen_count:
+                type: integer
+              unread_count:
+                type: integer
+
+    SourceItem:
+      type: object
+      required:
+        - id
+        - kind
+        - title
+        - poll_interval_sec
+        - consecutive_failures
+        - exclude_shorts
+        - sync_seq
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [rss, atom, json_feed, youtube, podcast, newsletter, manual_url]
+        title:
+          type: string
+        site_url:
+          type: string
+          nullable: true
+        feed_url:
+          type: string
+          nullable: true
+        poll_interval_sec:
+          type: integer
+        last_polled_at:
+          type: string
+          format: date-time
+          nullable: true
+        consecutive_failures:
+          type: integer
+        last_error:
+          type: string
+          nullable: true
+        exclude_shorts:
+          type: boolean
+        unseen_count:
+          type: integer
+        unread_count:
+          type: integer
+        sync_seq:
+          type: integer
+          format: int64
+
+    OpmlSubscription:
+      type: object
+      required: [id, opml_url, poll_interval_sec, consecutive_failures, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        opml_url:
+          type: string
+          format: uri
+        title:
+          type: string
+          nullable: true
+        poll_interval_sec:
+          type: integer
+        last_synced_at:
+          type: string
+          format: date-time
+          nullable: true
+        consecutive_failures:
+          type: integer
+        last_error:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
 
     EntryMetadata:
       type: object
@@ -79,6 +172,14 @@ components:
         source_id:
           type: string
           format: uuid
+        source_title:
+          type: string
+          nullable: true
+        cluster_key:
+          type: string
+          nullable: true
+        duplicate_count:
+          type: integer
         canonical_url:
           type: string
           nullable: true
@@ -312,6 +413,302 @@ paths:
               schema:
                 $ref: '#/components/schemas/BadgeCounts'
 
+  /badges/preferences:
+    patch:
+      summary: Update user badge mode preference (unseen or unread)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [badge_mode]
+              properties:
+                badge_mode:
+                  $ref: '#/components/schemas/BadgeMode'
+      responses:
+        '200':
+          description: Updated badge preference
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [badge_mode]
+                properties:
+                  badge_mode:
+                    $ref: '#/components/schemas/BadgeMode'
+
+  /sources:
+    get:
+      summary: List active subscribed feeds with unseen and unread counts
+      responses:
+        '200':
+          description: Active sources
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [sources]
+                properties:
+                  sources:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SourceItem'
+    post:
+      summary: Subscribe to an RSS, Atom, or JSON Feed URL and poll immediately
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [feed_url]
+              properties:
+                feed_url:
+                  type: string
+                  format: uri
+                title:
+                  type: string
+                exclude_shorts:
+                  type: boolean
+                  default: true
+                poll_now:
+                  type: boolean
+                  default: true
+      responses:
+        '201':
+          description: Source subscribed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [source]
+                properties:
+                  source:
+                    $ref: '#/components/schemas/SourceItem'
+                  poll:
+                    type: object
+                    additionalProperties: true
+
+  /sources/{sourceId}:
+    patch:
+      summary: Update source title, poll interval, or exclude_shorts preference
+      parameters:
+        - name: sourceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                poll_interval_sec:
+                  type: integer
+                  minimum: 300
+                  maximum: 86400
+                exclude_shorts:
+                  type: boolean
+      responses:
+        '200':
+          description: Updated source
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceItem'
+    delete:
+      summary: Soft-delete (unsubscribe from) a source
+      parameters:
+        - name: sourceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Source unsubscribed
+
+  /sources/{sourceId}/refresh:
+    post:
+      summary: Trigger an immediate conditional HTTP poll for a single source
+      parameters:
+        - name: sourceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Poll result
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [source_id, status, inserted_count, updated_count]
+                properties:
+                  source_id:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                  inserted_count:
+                    type: integer
+                  updated_count:
+                    type: integer
+                  filtered_shorts_count:
+                    type: integer
+                  next_poll_interval_sec:
+                    type: integer
+                  error_message:
+                    type: string
+
+  /entries:
+    get:
+      summary: List entries strictly in reverse-chronological order (published_at DESC)
+      parameters:
+        - name: source_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: only_unread
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: only_unseen
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: collapse_duplicates
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Chronological entry metadata list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries, has_more]
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EntryMetadata'
+                  has_more:
+                    type: boolean
+
+  /entries/mark-seen:
+    post:
+      summary: Mark viewport scrolled-past entries as unseen=false without altering unread
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entry_ids]
+              properties:
+                entry_ids:
+                  type: array
+                  minItems: 1
+                  maxItems: 250
+                  items:
+                    type: string
+                    format: uuid
+      responses:
+        '200':
+          description: Updated unseen count
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [updated_ids]
+                properties:
+                  updated_ids:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+
+  /entries/{entryId}/state:
+    patch:
+      summary: Explicitly update entry read/seen/favorite/read_later state
+      parameters:
+        - name: entryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                unseen:
+                  type: boolean
+                unread:
+                  type: boolean
+                favorite:
+                  type: boolean
+                read_later:
+                  type: boolean
+      responses:
+        '200':
+          description: Updated entry state
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entry_id, unseen, unread, favorite, read_later, sync_seq]
+                properties:
+                  entry_id:
+                    type: string
+                    format: uuid
+                  unseen:
+                    type: boolean
+                  unread:
+                    type: boolean
+                  favorite:
+                    type: boolean
+                  read_later:
+                    type: boolean
+                  sync_seq:
+                    type: integer
+                    format: int64
+
   /sync/delta:
     get:
       summary: Fetch incremental metadata changes since cursor (sync_seq)
@@ -465,6 +862,33 @@ paths:
       responses:
         '200':
           description: Import summary
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [imported_count, existing_count, removed_count, categories_created, sources]
+                properties:
+                  imported_count:
+                    type: integer
+                  existing_count:
+                    type: integer
+                  removed_count:
+                    type: integer
+                  categories_created:
+                    type: integer
+                  sources:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, title, feed_url]
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                        title:
+                          type: string
+                        feed_url:
+                          type: string
 
   /opml/export:
     get:
@@ -476,6 +900,99 @@ paths:
             application/xml:
               schema:
                 type: string
+
+  /opml/subscriptions:
+    get:
+      summary: List live remote OPML URL subscriptions
+      responses:
+        '200':
+          description: Active live OPML subscriptions
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subscriptions]
+                properties:
+                  subscriptions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OpmlSubscription'
+    post:
+      summary: Subscribe to a live remote OPML URL and reconcile immediately
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [opml_url]
+              properties:
+                opml_url:
+                  type: string
+                  format: uri
+                title:
+                  type: string
+                sync_now:
+                  type: boolean
+                  default: true
+      responses:
+        '201':
+          description: Live OPML subscription created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subscription]
+                properties:
+                  subscription:
+                    $ref: '#/components/schemas/OpmlSubscription'
+                  sync:
+                    type: object
+                    additionalProperties: true
+
+  /opml/subscriptions/{subscriptionId}:
+    delete:
+      summary: Soft-delete a live OPML subscription
+      parameters:
+        - name: subscriptionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Subscription removed
+
+  /opml/subscriptions/{subscriptionId}/sync:
+    post:
+      summary: Trigger an immediate reconciliation for a live OPML subscription
+      parameters:
+        - name: subscriptionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Sync outcome
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subscription_id, status]
+                properties:
+                  subscription_id:
+                    type: string
+                    format: uuid
+                  status:
+                    type: string
+                  summary:
+                    type: object
+                    additionalProperties: true
+                  error_message:
+                    type: string
 
   /account/export:
     get:

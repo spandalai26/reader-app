@@ -1,16 +1,19 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
+import { App } from "./App.tsx";
+import "./styles.css";
 
-function App() {
-  return (
-    <main style={{ padding: "1rem", fontFamily: "system-ui, sans-serif" }}>
-      <h1>Reader MVP</h1>
-      <p>Phase 0 scaffold initialized.</p>
-    </main>
-  );
+if ("serviceWorker" in navigator && import.meta.env.PROD) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
 }
 
 const rootEl = document.getElementById("root");
 if (rootEl) {
-  createRoot(rootEl).render(<App />);
+  createRoot(rootEl).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  );
 }

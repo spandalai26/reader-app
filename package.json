@@ -6,6 +6,7 @@
   "scripts": {
     "dev:api": "npm --workspace=apps/api run dev",
     "dev:web": "npm --workspace=apps/web run dev",
+    "db:migrate": "npm --workspace=apps/api run db:migrate",
     "generate:openapi": "npm --workspace=packages/core run generate:openapi",
     "build:core": "npm --workspace=packages/core run build",
     "build": "npm --workspace=packages/core run build && npm --workspace=apps/api run build && npm --workspace=apps/web run build",

@@ -5,15 +5,19 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
+    "db:migrate": "tsx src/migrate.ts",
     "build": "tsc -p tsconfig.json --noEmit false",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test src/*.test.ts"
+    "test": "node --test src/*.test.ts src/http/*.test.ts src/parser/*.test.ts src/ingestion/feeds/*.test.ts"
   },
   "dependencies": {
     "@hono/node-server": "^1.13.8",
     "@reader/core": "*",
+    "fast-xml-parser": "^5.12.2",
     "hono": "^4.7.0",
-    "pg": "^8.13.3"
+    "linkedom": "^0.18.15",
+    "pg": "^8.13.3",
+    "pg-boss": "^12.43.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

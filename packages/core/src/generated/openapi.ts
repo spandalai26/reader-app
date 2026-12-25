@@ -130,6 +130,384 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/badges/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update user badge mode preference (unseen or unread) */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        badge_mode: components["schemas"]["BadgeMode"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated badge preference */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            badge_mode: components["schemas"]["BadgeMode"];
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List active subscribed feeds with unseen and unread counts */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Active sources */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            sources: components["schemas"]["SourceItem"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Subscribe to an RSS, Atom, or JSON Feed URL and poll immediately */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uri */
+                        feed_url: string;
+                        title?: string;
+                        /** @default true */
+                        exclude_shorts?: boolean;
+                        /** @default true */
+                        poll_now?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Source subscribed */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            source: components["schemas"]["SourceItem"];
+                            poll?: {
+                                [key: string]: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sources/{sourceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Soft-delete (unsubscribe from) a source */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    sourceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Source unsubscribed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Update source title, poll interval, or exclude_shorts preference */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    sourceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        title?: string;
+                        poll_interval_sec?: number;
+                        exclude_shorts?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated source */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SourceItem"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/sources/{sourceId}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trigger an immediate conditional HTTP poll for a single source */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    sourceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Poll result */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            source_id: string;
+                            status: string;
+                            inserted_count: number;
+                            updated_count: number;
+                            filtered_shorts_count?: number;
+                            next_poll_interval_sec?: number;
+                            error_message?: string;
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List entries strictly in reverse-chronological order (published_at DESC) */
+        get: {
+            parameters: {
+                query?: {
+                    source_id?: string;
+                    only_unread?: boolean;
+                    only_unseen?: boolean;
+                    collapse_duplicates?: boolean;
+                    limit?: number;
+                    offset?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Chronological entry metadata list */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            entries: components["schemas"]["EntryMetadata"][];
+                            has_more: boolean;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entries/mark-seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark viewport scrolled-past entries as unseen=false without altering unread */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        entry_ids: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated unseen count */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            updated_ids: string[];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entries/{entryId}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Explicitly update entry read/seen/favorite/read_later state */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    entryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        unseen?: boolean;
+                        unread?: boolean;
+                        favorite?: boolean;
+                        read_later?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated entry state */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            entry_id: string;
+                            unseen: boolean;
+                            unread: boolean;
+                            favorite: boolean;
+                            read_later: boolean;
+                            /** Format: int64 */
+                            sync_seq: number;
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/sync/delta": {
         parameters: {
             query?: never;
@@ -374,7 +752,20 @@ export interface paths {
                     headers: {
                         [name: string]: unknown;
                     };
-                    content?: never;
+                    content: {
+                        "application/json": {
+                            imported_count: number;
+                            existing_count: number;
+                            removed_count: number;
+                            categories_created: number;
+                            sources: {
+                                /** Format: uuid */
+                                id: string;
+                                title: string;
+                                feed_url: string;
+                            }[];
+                        };
+                    };
                 };
             };
         };
@@ -414,6 +805,161 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/opml/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List live remote OPML URL subscriptions */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Active live OPML subscriptions */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            subscriptions: components["schemas"]["OpmlSubscription"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Subscribe to a live remote OPML URL and reconcile immediately */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uri */
+                        opml_url: string;
+                        title?: string;
+                        /** @default true */
+                        sync_now?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Live OPML subscription created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            subscription: components["schemas"]["OpmlSubscription"];
+                            sync?: {
+                                [key: string]: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/opml/subscriptions/{subscriptionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Soft-delete a live OPML subscription */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    subscriptionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Subscription removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/opml/subscriptions/{subscriptionId}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Trigger an immediate reconciliation for a live OPML subscription */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    subscriptionId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Sync outcome */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            subscription_id: string;
+                            status: string;
+                            summary?: {
+                                [key: string]: unknown;
+                            };
+                            error_message?: string;
+                        };
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -574,7 +1120,10 @@ export interface components {
             code: string;
             message: string;
         };
+        /** @enum {string} */
+        BadgeMode: "unseen" | "unread";
         BadgeCounts: {
+            badge_mode?: components["schemas"]["BadgeMode"];
             unseen_total: number;
             unread_total: number;
             by_node: {
@@ -583,6 +1132,45 @@ export interface components {
                 unseen_count: number;
                 unread_count: number;
             }[];
+            by_source?: {
+                /** Format: uuid */
+                source_id: string;
+                unseen_count: number;
+                unread_count: number;
+            }[];
+        };
+        SourceItem: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "rss" | "atom" | "json_feed" | "youtube" | "podcast" | "newsletter" | "manual_url";
+            title: string;
+            site_url?: string | null;
+            feed_url?: string | null;
+            poll_interval_sec: number;
+            /** Format: date-time */
+            last_polled_at?: string | null;
+            consecutive_failures: number;
+            last_error?: string | null;
+            exclude_shorts: boolean;
+            unseen_count?: number;
+            unread_count?: number;
+            /** Format: int64 */
+            sync_seq: number;
+        };
+        OpmlSubscription: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uri */
+            opml_url: string;
+            title?: string | null;
+            poll_interval_sec: number;
+            /** Format: date-time */
+            last_synced_at?: string | null;
+            consecutive_failures: number;
+            last_error?: string | null;
+            /** Format: date-time */
+            created_at: string;
         };
         /** @description Lightweight metadata tier (< 50 KB per sync page) excluding heavy HTML bodies */
         EntryMetadata: {
@@ -590,6 +1178,9 @@ export interface components {
             id: string;
             /** Format: uuid */
             source_id: string;
+            source_title?: string | null;
+            cluster_key?: string | null;
+            duplicate_count?: number;
             canonical_url?: string | null;
             title: string;
             author?: string | null;

@@ -98,7 +98,7 @@ export function createZipArchive(entries: ZipEntry[]): Buffer {
   return Buffer.concat([...localParts, centralDirectory, endOfCentralDir]);
 }
 
-function escapeXml(value: string): string {
+export function escapeXml(value: string): string {
   return value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")

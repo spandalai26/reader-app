@@ -1,0 +1,25 @@
+{
+  "version": "https://jsonfeed.org/version/1.1",
+  "title": "Example JSON Feed",
+  "home_page_url": "https://json.example.com/",
+  "feed_url": "https://json.example.com/feed.json",
+  "description": "Sample JSON Feed 1.1 for deterministic parser tests.",
+  "items": [
+    {
+      "id": "jf-001",
+      "url": "https://json.example.com/articles/json-feed-sync?utm_source=rss",
+      "title": "JSON Feed Support in Practice",
+      "content_html": "<p>Clean <strong>HTML</strong> body.</p><img src=\"https://tracker.example.com/open?token=123\" width=\"1\" height=\"1\" /><iframe src=\"https://evil.example/embed\"></iframe>",
+      "summary": "Overview of JSON Feed 1.1 normalization.",
+      "date_published": "2026-12-16T11:00:00Z",
+      "authors": [{ "name": "Linus Torvalds" }]
+    },
+    {
+      "id": "jf-002",
+      "url": "https://example.com/posts/offline-sync",
+      "title": "Building Offline-First Sync Engines",
+      "content_text": "Cross-posted story matching the RSS fixture canonical URL for duplicate clustering tests.",
+      "date_published": "2026-12-14T13:00:00Z"
+    }
+  ]
+}

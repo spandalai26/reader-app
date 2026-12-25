@@ -7,5 +7,8 @@ export function nextSyncCursor(currentCursor: number, incomingMaxSeq: number): n
   return incomingMaxSeq > currentCursor ? incomingMaxSeq : currentCursor;
 }
 
+export * from "./api-client.ts";
 export type { components, operations, paths, webhooks } from "./generated/openapi.ts";
+export * from "./read-state.ts";
 export * from "./schemas.ts";
+export * from "./storage.ts";
