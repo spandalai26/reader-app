@@ -48,10 +48,13 @@ jobs:
         run: |
           psql -h localhost -p 5432 -U reader -d reader_dev -v ON_ERROR_STOP=1 -f apps/api/migrations/0001_init.sql
           psql -h localhost -p 5432 -U reader -d reader_dev -v ON_ERROR_STOP=1 -f apps/api/migrations/0002_phase1_feeds_and_opml.sql
+          psql -h localhost -p 5432 -U reader -d reader_dev -v ON_ERROR_STOP=1 -f apps/api/migrations/0003_phase2_organization_and_themes.sql
+          psql -h localhost -p 5432 -U reader -d reader_dev -v ON_ERROR_STOP=1 -f apps/api/migrations/down/0003_phase2_organization_and_themes.down.sql
           psql -h localhost -p 5432 -U reader -d reader_dev -v ON_ERROR_STOP=1 -f apps/api/migrations/down/0002_phase1_feeds_and_opml.down.sql
           psql -h localhost -p 5432 -U reader -d reader_dev -v ON_ERROR_STOP=1 -f apps/api/migrations/down/0001_init.down.sql
           psql -h localhost -p 5432 -U reader -d reader_dev -v ON_ERROR_STOP=1 -f apps/api/migrations/0001_init.sql
           psql -h localhost -p 5432 -U reader -d reader_dev -v ON_ERROR_STOP=1 -f apps/api/migrations/0002_phase1_feeds_and_opml.sql
+          psql -h localhost -p 5432 -U reader -d reader_dev -v ON_ERROR_STOP=1 -f apps/api/migrations/0003_phase2_organization_and_themes.sql
 
       - name: Verify OpenAPI TypeScript codegen is up to date
         run: |

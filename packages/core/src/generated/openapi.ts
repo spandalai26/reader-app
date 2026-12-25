@@ -221,6 +221,8 @@ export interface paths {
                         title?: string;
                         /** @default true */
                         exclude_shorts?: boolean;
+                        poll_strategy?: components["schemas"]["PollStrategy"];
+                        node_ids?: string[];
                         /** @default true */
                         poll_now?: boolean;
                     };
@@ -349,6 +351,7 @@ export interface paths {
                             inserted_count: number;
                             updated_count: number;
                             filtered_shorts_count?: number;
+                            filtered_rules_count?: number;
                             next_poll_interval_sec?: number;
                             error_message?: string;
                         };
@@ -374,6 +377,12 @@ export interface paths {
             parameters: {
                 query?: {
                     source_id?: string;
+                    node_id?: string;
+                    favorite?: boolean;
+                    read_later?: boolean;
+                    min_rating?: number;
+                    /** @description Full-text search across titles, bodies, URLs, tags, and personal notes */
+                    q?: string;
                     only_unread?: boolean;
                     only_unseen?: boolean;
                     collapse_duplicates?: boolean;
@@ -482,6 +491,7 @@ export interface paths {
                         unread?: boolean;
                         favorite?: boolean;
                         read_later?: boolean;
+                        rating?: number | null;
                     };
                 };
             };
@@ -499,6 +509,7 @@ export interface paths {
                             unread: boolean;
                             favorite: boolean;
                             read_later: boolean;
+                            rating?: number | null;
                             /** Format: int64 */
                             sync_seq: number;
                         };
@@ -651,9 +662,11 @@ export interface paths {
                     "application/json": {
                         /** Format: uri */
                         url: string;
+                        title?: string;
                         node_ids?: string[];
                         /** @default true */
                         read_later?: boolean;
+                        note_markdown?: string;
                     };
                 };
             };
@@ -684,7 +697,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Auto-detect RSS/Atom/YouTube/Podcast feeds from a webpage or handle URL */
+        /** Auto-detect RSS/Atom/YouTube/Podcast/Subreddit or synthetic feeds from a webpage or handle URL */
         post: {
             parameters: {
                 query?: never;
@@ -712,6 +725,9 @@ export interface paths {
                                 feed_url: string;
                                 title: string;
                                 kind: string;
+                                site_url?: string | null;
+                                poll_strategy: components["schemas"]["PollStrategy"];
+                                is_synthetic: boolean;
                             }[];
                         };
                     };
@@ -722,6 +738,665 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List active graph nodes (folders, tags, smart views) with unread/unseen counts */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Active graph nodes */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            nodes: components["schemas"]["NodeItem"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create a graph node (tag or folder) with optional parent edges */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        kind?: components["schemas"]["NodeKind"];
+                        color?: string | null;
+                        icon?: string | null;
+                        parent_node_ids?: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Node created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NodeItem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/nodes/{nodeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Soft-delete a graph node and its active edges */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    nodeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Node deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Update graph node metadata or parent edges */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    nodeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        kind?: components["schemas"]["NodeKind"];
+                        color?: string | null;
+                        icon?: string | null;
+                        parent_node_ids?: string[];
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated graph node */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NodeItem"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/sources/{sourceId}/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Attach a graph node to a source */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    sourceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        node_id: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated node IDs attached to source */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            source_id: string;
+                            node_ids: string[];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sources/{sourceId}/nodes/{nodeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Soft-detach a graph node from a source */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    sourceId: string;
+                    nodeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Remaining node IDs attached to source */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            source_id: string;
+                            node_ids: string[];
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entries/{entryId}/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Attach a graph node (tag/folder) to an entry */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    entryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        node_id: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated node IDs attached to entry */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            entry_id: string;
+                            node_ids: string[];
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/entries/{entryId}/nodes/{nodeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Soft-detach a graph node from an entry (sets deleted_at tombstone) */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    entryId: string;
+                    nodeId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Remaining node IDs attached to entry */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uuid */
+                            entry_id: string;
+                            node_ids: string[];
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/filter-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List active keyword/URL allowlist and blocklist rules */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Active filter rules */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            rules: components["schemas"]["FilterRule"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create a global or per-source keyword/regex allowlist or blocklist rule */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        source_id?: string | null;
+                        rule_type: components["schemas"]["FilterRuleType"];
+                        match_field?: components["schemas"]["FilterMatchField"];
+                        pattern: string;
+                        /** @default false */
+                        is_regex?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Filter rule created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FilterRule"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/filter-rules/{ruleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Soft-delete a filter rule */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ruleId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Filter rule deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Update an existing filter rule */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ruleId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        source_id?: string | null;
+                        rule_type?: components["schemas"]["FilterRuleType"];
+                        match_field?: components["schemas"]["FilterMatchField"];
+                        pattern?: string;
+                        is_regex?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated filter rule */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FilterRule"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/entries/{entryId}/annotations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List active private annotations/notes for an entry */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    entryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Entry annotations */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            annotations: components["schemas"]["AnnotationItem"][];
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Create a private annotation/note on an entry */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    entryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        quote_text?: string | null;
+                        note_markdown: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Annotation created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AnnotationItem"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/annotations/{annotationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Soft-delete a private annotation */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    annotationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Annotation deleted */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        /** Update a private annotation with non-destructive version conflict handling */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    annotationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        quote_text?: string | null;
+                        note_markdown: string;
+                        base_version?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated annotation */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AnnotationItem"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fetch user theme, layout, badge mode, and custom CSS preferences */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description User preferences */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserPreferences"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update user theme, layout, badge mode, or custom CSS overrides */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        badge_mode?: components["schemas"]["BadgeMode"];
+                        theme_mode?: components["schemas"]["ThemeMode"];
+                        layout_mode?: components["schemas"]["LayoutMode"];
+                        custom_css?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Updated user preferences */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserPreferences"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/opml/import": {
@@ -1122,6 +1797,71 @@ export interface components {
         };
         /** @enum {string} */
         BadgeMode: "unseen" | "unread";
+        /** @enum {string} */
+        ThemeMode: "light" | "dark" | "system";
+        /** @enum {string} */
+        LayoutMode: "list" | "card" | "magazine";
+        /** @enum {string} */
+        PollStrategy: "feed" | "synthetic_html";
+        /** @enum {string} */
+        NodeKind: "tag" | "folder" | "smart_view";
+        NodeItem: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            slug: string;
+            kind: components["schemas"]["NodeKind"];
+            color?: string | null;
+            icon?: string | null;
+            parent_node_ids?: string[];
+            unseen_count?: number;
+            unread_count?: number;
+            source_count?: number;
+            entry_count?: number;
+            /** Format: int64 */
+            sync_seq: number;
+        };
+        /** @enum {string} */
+        FilterRuleType: "allow" | "block";
+        /** @enum {string} */
+        FilterMatchField: "title" | "summary" | "content" | "url" | "author" | "title_and_summary" | "any";
+        FilterRule: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            source_id?: string | null;
+            rule_type: components["schemas"]["FilterRuleType"];
+            match_field: components["schemas"]["FilterMatchField"];
+            pattern: string;
+            is_regex: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at?: string;
+            /** Format: int64 */
+            sync_seq: number;
+        };
+        AnnotationItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            entry_id: string;
+            quote_text?: string | null;
+            note_markdown: string;
+            version: number;
+            /** Format: int64 */
+            sync_seq: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        UserPreferences: {
+            badge_mode: components["schemas"]["BadgeMode"];
+            theme_mode: components["schemas"]["ThemeMode"];
+            layout_mode: components["schemas"]["LayoutMode"];
+            custom_css: string;
+        };
         BadgeCounts: {
             badge_mode?: components["schemas"]["BadgeMode"];
             unseen_total: number;
@@ -1153,6 +1893,8 @@ export interface components {
             consecutive_failures: number;
             last_error?: string | null;
             exclude_shorts: boolean;
+            poll_strategy?: components["schemas"]["PollStrategy"];
+            node_ids?: string[];
             unseen_count?: number;
             unread_count?: number;
             /** Format: int64 */
@@ -1203,6 +1945,8 @@ export interface components {
             playback_speed?: number;
             completed?: boolean;
             node_ids?: string[];
+            annotation_count?: number;
+            matched_allow_rules?: string[];
             /** Format: int64 */
             sync_seq: number;
         };

@@ -10,7 +10,16 @@ export type ReaderShortcutAction =
   | "prev"
   | "toggle_read"
   | "toggle_favorite"
+  | "toggle_read_later"
   | "open_external"
+  | "focus_search"
+  | "focus_notes"
+  | "rate_1"
+  | "rate_2"
+  | "rate_3"
+  | "rate_4"
+  | "rate_5"
+  | "clear_rating"
   | null;
 
 export function resolveKeyboardShortcut(
@@ -29,8 +38,26 @@ export function resolveKeyboardShortcut(
       return "toggle_read";
     case "s":
       return "toggle_favorite";
+    case "l":
+      return "toggle_read_later";
     case "v":
       return "open_external";
+    case "/":
+      return "focus_search";
+    case "n":
+      return "focus_notes";
+    case "1":
+      return "rate_1";
+    case "2":
+      return "rate_2";
+    case "3":
+      return "rate_3";
+    case "4":
+      return "rate_4";
+    case "5":
+      return "rate_5";
+    case "0":
+      return "clear_rating";
     default:
       return null;
   }

@@ -39,16 +39,28 @@ export function createBadgeRoutes(pool: Pool): Hono<AppEnv> {
         [auth.userId],
       ),
       pool.query<{ node_id: string; unseen_count: string; unread_count: string }>(
-        `SELECT en.node_id,
+        `WITH node_entries AS (
+           SELECT en.node_id, en.entry_id
+             FROM entry_nodes en
+             JOIN nodes n ON n.id = en.node_id AND n.deleted_at IS NULL
+             JOIN entries e ON e.id = en.entry_id AND e.user_id = en.user_id
+             JOIN sources s ON s.id = e.source_id AND s.deleted_at IS NULL
+            WHERE en.user_id = $1 AND en.deleted_at IS NULL
+           UNION
+           SELECT sn.node_id, e.id AS entry_id
+             FROM source_nodes sn
+             JOIN nodes n ON n.id = sn.node_id AND n.deleted_at IS NULL
+             JOIN sources s ON s.id = sn.source_id AND s.user_id = sn.user_id AND s.deleted_at IS NULL
+             JOIN entries e ON e.source_id = s.id AND e.user_id = sn.user_id
+            WHERE sn.user_id = $1 AND sn.deleted_at IS NULL
+         )
+         SELECT ne.node_id,
                 COUNT(*) FILTER (WHERE ues.unseen = TRUE)::text AS unseen_count,
                 COUNT(*) FILTER (WHERE ues.unread = TRUE)::text AS unread_count
-           FROM entry_nodes en
-           JOIN nodes n ON n.id = en.node_id AND n.deleted_at IS NULL
-           JOIN user_entry_states ues ON ues.entry_id = en.entry_id AND ues.user_id = en.user_id
-          WHERE en.user_id = $1
-            AND en.deleted_at IS NULL
-            AND (ues.unseen = TRUE OR ues.unread = TRUE)
-          GROUP BY en.node_id`,
+           FROM node_entries ne
+           JOIN user_entry_states ues ON ues.entry_id = ne.entry_id AND ues.user_id = $1
+          WHERE ues.unseen = TRUE OR ues.unread = TRUE
+          GROUP BY ne.node_id`,
         [auth.userId],
       ),
     ]);

@@ -50,12 +50,17 @@ describe("Web Reader UI logic: scroll-past unseen, explicit read, and J/K/M/S sh
     assert.equal(toggled.entries[0]?.unread, true);
   });
 
-  it("maps J/K/M/S/V keyboard shortcuts and ignores editable inputs", () => {
+  it("maps J/K/M/S/L/V///N/1-5/0 keyboard shortcuts and ignores editable inputs", () => {
     assert.equal(resolveKeyboardShortcut("j"), "next");
     assert.equal(resolveKeyboardShortcut("K"), "prev");
     assert.equal(resolveKeyboardShortcut("m"), "toggle_read");
     assert.equal(resolveKeyboardShortcut("s"), "toggle_favorite");
+    assert.equal(resolveKeyboardShortcut("l"), "toggle_read_later");
     assert.equal(resolveKeyboardShortcut("v"), "open_external");
+    assert.equal(resolveKeyboardShortcut("/"), "focus_search");
+    assert.equal(resolveKeyboardShortcut("n"), "focus_notes");
+    assert.equal(resolveKeyboardShortcut("5"), "rate_5");
+    assert.equal(resolveKeyboardShortcut("0"), "clear_rating");
     assert.equal(resolveKeyboardShortcut("j", { isEditableTarget: true }), null);
     assert.equal(resolveKeyboardShortcut("m", { hasModifier: true }), null);
 

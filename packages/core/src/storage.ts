@@ -1,9 +1,19 @@
-import type { BadgeMode, EntryHydratedBody, EntryMetadata, SourceItem } from "./schemas.ts";
+import type {
+  BadgeMode,
+  EntryHydratedBody,
+  EntryMetadata,
+  LayoutMode,
+  NodeItem,
+  SourceItem,
+  ThemeMode,
+} from "./schemas.ts";
 
 export interface CachedReaderPreferences {
   badgeMode: BadgeMode;
   collapseDuplicates: boolean;
-  theme: "light" | "dark" | "system";
+  theme: ThemeMode;
+  layoutMode: LayoutMode;
+  customCss: string;
 }
 
 /**
@@ -15,15 +25,28 @@ export interface ReaderStorageRepository {
   putSources(sources: readonly SourceItem[]): Promise<void>;
   deleteSource(sourceId: string): Promise<void>;
 
+  getNodes(): Promise<NodeItem[]>;
+  putNodes(nodes: readonly NodeItem[]): Promise<void>;
+  deleteNode(nodeId: string): Promise<void>;
+
   getEntries(filter?: {
     sourceId?: string | null;
+    nodeId?: string | null;
+    favorite?: boolean;
+    readLater?: boolean;
+    minRating?: number | null;
     onlyUnread?: boolean;
     onlyUnseen?: boolean;
   }): Promise<EntryMetadata[]>;
   putEntries(entries: readonly EntryMetadata[]): Promise<void>;
   patchEntryState(
     entryId: string,
-    patch: Partial<Pick<EntryMetadata, "unseen" | "unread" | "favorite" | "read_later">>,
+    patch: Partial<
+      Pick<
+        EntryMetadata,
+        "unseen" | "unread" | "favorite" | "read_later" | "rating" | "node_ids" | "annotation_count"
+      >
+    >,
   ): Promise<void>;
   markEntriesSeen(entryIds: readonly string[]): Promise<void>;
 

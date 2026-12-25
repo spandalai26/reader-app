@@ -12,9 +12,17 @@
   --accent: #0284c7;
   --accent-hover: #0369a1;
   --accent-contrast: #ffffff;
+  --accent-soft: #e0f2fe;
   --unseen-dot: #0284c7;
   --unread-dot: #94a3b8;
+  --star-color: #eab308;
+  --tag-bg: #e2e8f0;
+  --tag-text: #1e293b;
+  --highlight-bg: #fef9c3;
+  --highlight-border: #facc15;
   --danger: #dc2626;
+  --reader-font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  --reader-font-size: 16px;
   --safe-area-top: env(safe-area-inset-top, 0px);
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -31,8 +39,14 @@
   --accent: #38bdf8;
   --accent-hover: #7dd3fc;
   --accent-contrast: #0b1120;
+  --accent-soft: #0c4a6e;
   --unseen-dot: #38bdf8;
   --unread-dot: #64748b;
+  --star-color: #facc15;
+  --tag-bg: #1e293b;
+  --tag-text: #e2e8f0;
+  --highlight-bg: #422006;
+  --highlight-border: #ca8a04;
   --danger: #f87171;
 }
 
@@ -49,8 +63,14 @@
     --accent: #38bdf8;
     --accent-hover: #7dd3fc;
     --accent-contrast: #0b1120;
+    --accent-soft: #0c4a6e;
     --unseen-dot: #38bdf8;
     --unread-dot: #64748b;
+    --star-color: #facc15;
+    --tag-bg: #1e293b;
+    --tag-text: #e2e8f0;
+    --highlight-bg: #422006;
+    --highlight-border: #ca8a04;
     --danger: #f87171;
   }
 }
@@ -62,7 +82,7 @@ body,
   margin: 0;
   background-color: var(--bg-primary);
   color: var(--text-primary);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  font-family: var(--reader-font-family);
   overflow-x: hidden;
 }
 
@@ -72,6 +92,7 @@ body,
   overflow-wrap: anywhere;
   word-break: break-word;
   line-height: 1.7;
+  font-size: var(--reader-font-size);
   color: var(--text-primary);
 }
 

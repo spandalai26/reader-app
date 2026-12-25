@@ -40,6 +40,135 @@ components:
       type: string
       enum: [unseen, unread]
 
+    ThemeMode:
+      type: string
+      enum: [light, dark, system]
+
+    LayoutMode:
+      type: string
+      enum: [list, card, magazine]
+
+    PollStrategy:
+      type: string
+      enum: [feed, synthetic_html]
+
+    NodeKind:
+      type: string
+      enum: [tag, folder, smart_view]
+
+    NodeItem:
+      type: object
+      required: [id, name, slug, kind, sync_seq]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        kind:
+          $ref: '#/components/schemas/NodeKind'
+        color:
+          type: string
+          nullable: true
+        icon:
+          type: string
+          nullable: true
+        parent_node_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        unseen_count:
+          type: integer
+        unread_count:
+          type: integer
+        source_count:
+          type: integer
+        entry_count:
+          type: integer
+        sync_seq:
+          type: integer
+          format: int64
+
+    FilterRuleType:
+      type: string
+      enum: [allow, block]
+
+    FilterMatchField:
+      type: string
+      enum: [title, summary, content, url, author, title_and_summary, any]
+
+    FilterRule:
+      type: object
+      required: [id, rule_type, match_field, pattern, is_regex, created_at, sync_seq]
+      properties:
+        id:
+          type: string
+          format: uuid
+        source_id:
+          type: string
+          format: uuid
+          nullable: true
+        rule_type:
+          $ref: '#/components/schemas/FilterRuleType'
+        match_field:
+          $ref: '#/components/schemas/FilterMatchField'
+        pattern:
+          type: string
+        is_regex:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        sync_seq:
+          type: integer
+          format: int64
+
+    AnnotationItem:
+      type: object
+      required: [id, entry_id, note_markdown, version, sync_seq, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        entry_id:
+          type: string
+          format: uuid
+        quote_text:
+          type: string
+          nullable: true
+        note_markdown:
+          type: string
+        version:
+          type: integer
+        sync_seq:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    UserPreferences:
+      type: object
+      required: [badge_mode, theme_mode, layout_mode, custom_css]
+      properties:
+        badge_mode:
+          $ref: '#/components/schemas/BadgeMode'
+        theme_mode:
+          $ref: '#/components/schemas/ThemeMode'
+        layout_mode:
+          $ref: '#/components/schemas/LayoutMode'
+        custom_css:
+          type: string
+
     BadgeCounts:
       type: object
       required: [unseen_total, unread_total, by_node]
@@ -115,6 +244,13 @@ components:
           nullable: true
         exclude_shorts:
           type: boolean
+        poll_strategy:
+          $ref: '#/components/schemas/PollStrategy'
+        node_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
         unseen_count:
           type: integer
         unread_count:
@@ -234,6 +370,12 @@ components:
           items:
             type: string
             format: uuid
+        annotation_count:
+          type: integer
+        matched_allow_rules:
+          type: array
+          items:
+            type: string
         sync_seq:
           type: integer
           format: int64
@@ -472,6 +614,13 @@ paths:
                 exclude_shorts:
                   type: boolean
                   default: true
+                poll_strategy:
+                  $ref: '#/components/schemas/PollStrategy'
+                node_ids:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
                 poll_now:
                   type: boolean
                   default: true
@@ -565,6 +714,8 @@ paths:
                     type: integer
                   filtered_shorts_count:
                     type: integer
+                  filtered_rules_count:
+                    type: integer
                   next_poll_interval_sec:
                     type: integer
                   error_message:
@@ -580,6 +731,35 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: node_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: favorite
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: read_later
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: min_rating
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 5
+        - name: q
+          in: query
+          required: false
+          description: Full-text search across titles, bodies, URLs, tags, and personal notes
+          schema:
+            type: string
         - name: only_unread
           in: query
           required: false
@@ -685,6 +865,11 @@ paths:
                   type: boolean
                 read_later:
                   type: boolean
+                rating:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                  nullable: true
       responses:
         '200':
           description: Updated entry state
@@ -705,6 +890,11 @@ paths:
                     type: boolean
                   read_later:
                     type: boolean
+                  rating:
+                    type: integer
+                    minimum: 1
+                    maximum: 5
+                    nullable: true
                   sync_seq:
                     type: integer
                     format: int64
@@ -798,6 +988,8 @@ paths:
                 url:
                   type: string
                   format: uri
+                title:
+                  type: string
                 node_ids:
                   type: array
                   items:
@@ -806,6 +998,8 @@ paths:
                 read_later:
                   type: boolean
                   default: true
+                note_markdown:
+                  type: string
       responses:
         '201':
           description: URL queued or saved as an entry
@@ -816,7 +1010,7 @@ paths:
 
   /sources/discover:
     post:
-      summary: Auto-detect RSS/Atom/YouTube/Podcast feeds from a webpage or handle URL
+      summary: Auto-detect RSS/Atom/YouTube/Podcast/Subreddit or synthetic feeds from a webpage or handle URL
       requestBody:
         required: true
         content:
@@ -841,7 +1035,7 @@ paths:
                     type: array
                     items:
                       type: object
-                      required: [feed_url, title, kind]
+                      required: [feed_url, title, kind, poll_strategy, is_synthetic]
                       properties:
                         feed_url:
                           type: string
@@ -849,6 +1043,490 @@ paths:
                           type: string
                         kind:
                           type: string
+                        site_url:
+                          type: string
+                          nullable: true
+                        poll_strategy:
+                          $ref: '#/components/schemas/PollStrategy'
+                        is_synthetic:
+                          type: boolean
+
+  /nodes:
+    get:
+      summary: List active graph nodes (folders, tags, smart views) with unread/unseen counts
+      responses:
+        '200':
+          description: Active graph nodes
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nodes]
+                properties:
+                  nodes:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/NodeItem'
+    post:
+      summary: Create a graph node (tag or folder) with optional parent edges
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                kind:
+                  $ref: '#/components/schemas/NodeKind'
+                color:
+                  type: string
+                  nullable: true
+                icon:
+                  type: string
+                  nullable: true
+                parent_node_ids:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+      responses:
+        '201':
+          description: Node created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NodeItem'
+
+  /nodes/{nodeId}:
+    patch:
+      summary: Update graph node metadata or parent edges
+      parameters:
+        - name: nodeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                kind:
+                  $ref: '#/components/schemas/NodeKind'
+                color:
+                  type: string
+                  nullable: true
+                icon:
+                  type: string
+                  nullable: true
+                parent_node_ids:
+                  type: array
+                  items:
+                    type: string
+                    format: uuid
+      responses:
+        '200':
+          description: Updated graph node
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NodeItem'
+    delete:
+      summary: Soft-delete a graph node and its active edges
+      parameters:
+        - name: nodeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Node deleted
+
+  /sources/{sourceId}/nodes:
+    post:
+      summary: Attach a graph node to a source
+      parameters:
+        - name: sourceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [node_id]
+              properties:
+                node_id:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Updated node IDs attached to source
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [source_id, node_ids]
+                properties:
+                  source_id:
+                    type: string
+                    format: uuid
+                  node_ids:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+
+  /sources/{sourceId}/nodes/{nodeId}:
+    delete:
+      summary: Soft-detach a graph node from a source
+      parameters:
+        - name: sourceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: nodeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Remaining node IDs attached to source
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [source_id, node_ids]
+                properties:
+                  source_id:
+                    type: string
+                    format: uuid
+                  node_ids:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+
+  /entries/{entryId}/nodes:
+    post:
+      summary: Attach a graph node (tag/folder) to an entry
+      parameters:
+        - name: entryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [node_id]
+              properties:
+                node_id:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Updated node IDs attached to entry
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entry_id, node_ids]
+                properties:
+                  entry_id:
+                    type: string
+                    format: uuid
+                  node_ids:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+
+  /entries/{entryId}/nodes/{nodeId}:
+    delete:
+      summary: Soft-detach a graph node from an entry (sets deleted_at tombstone)
+      parameters:
+        - name: entryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: nodeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Remaining node IDs attached to entry
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entry_id, node_ids]
+                properties:
+                  entry_id:
+                    type: string
+                    format: uuid
+                  node_ids:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+
+  /filter-rules:
+    get:
+      summary: List active keyword/URL allowlist and blocklist rules
+      responses:
+        '200':
+          description: Active filter rules
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rules]
+                properties:
+                  rules:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/FilterRule'
+    post:
+      summary: Create a global or per-source keyword/regex allowlist or blocklist rule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rule_type, pattern]
+              properties:
+                source_id:
+                  type: string
+                  format: uuid
+                  nullable: true
+                rule_type:
+                  $ref: '#/components/schemas/FilterRuleType'
+                match_field:
+                  $ref: '#/components/schemas/FilterMatchField'
+                pattern:
+                  type: string
+                is_regex:
+                  type: boolean
+                  default: false
+      responses:
+        '201':
+          description: Filter rule created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FilterRule'
+
+  /filter-rules/{ruleId}:
+    patch:
+      summary: Update an existing filter rule
+      parameters:
+        - name: ruleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                source_id:
+                  type: string
+                  format: uuid
+                  nullable: true
+                rule_type:
+                  $ref: '#/components/schemas/FilterRuleType'
+                match_field:
+                  $ref: '#/components/schemas/FilterMatchField'
+                pattern:
+                  type: string
+                is_regex:
+                  type: boolean
+      responses:
+        '200':
+          description: Updated filter rule
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FilterRule'
+    delete:
+      summary: Soft-delete a filter rule
+      parameters:
+        - name: ruleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Filter rule deleted
+
+  /entries/{entryId}/annotations:
+    get:
+      summary: List active private annotations/notes for an entry
+      parameters:
+        - name: entryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Entry annotations
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [annotations]
+                properties:
+                  annotations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AnnotationItem'
+    post:
+      summary: Create a private annotation/note on an entry
+      parameters:
+        - name: entryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note_markdown]
+              properties:
+                quote_text:
+                  type: string
+                  nullable: true
+                note_markdown:
+                  type: string
+      responses:
+        '201':
+          description: Annotation created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnnotationItem'
+
+  /annotations/{annotationId}:
+    patch:
+      summary: Update a private annotation with non-destructive version conflict handling
+      parameters:
+        - name: annotationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note_markdown]
+              properties:
+                quote_text:
+                  type: string
+                  nullable: true
+                note_markdown:
+                  type: string
+                base_version:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: Updated annotation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnnotationItem'
+    delete:
+      summary: Soft-delete a private annotation
+      parameters:
+        - name: annotationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Annotation deleted
+
+  /preferences:
+    get:
+      summary: Fetch user theme, layout, badge mode, and custom CSS preferences
+      responses:
+        '200':
+          description: User preferences
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPreferences'
+    patch:
+      summary: Update user theme, layout, badge mode, or custom CSS overrides
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                badge_mode:
+                  $ref: '#/components/schemas/BadgeMode'
+                theme_mode:
+                  $ref: '#/components/schemas/ThemeMode'
+                layout_mode:
+                  $ref: '#/components/schemas/LayoutMode'
+                custom_css:
+                  type: string
+      responses:
+        '200':
+          description: Updated user preferences
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPreferences'
 
   /opml/import:
     post:

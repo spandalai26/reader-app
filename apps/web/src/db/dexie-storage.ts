@@ -2,6 +2,7 @@ import {
   type CachedReaderPreferences,
   type EntryHydratedBody,
   type EntryMetadata,
+  type NodeItem,
   type ReaderStorageRepository,
   type SourceItem,
   sortEntriesChronologically,
@@ -15,6 +16,7 @@ interface StoredPreferenceRecord {
 
 class ReaderDexieDb extends Dexie {
   sources!: EntityTable<SourceItem, "id">;
+  nodes!: EntityTable<NodeItem, "id">;
   entries!: EntityTable<EntryMetadata, "id">;
   entryBodies!: EntityTable<EntryHydratedBody, "id">;
   preferences!: EntityTable<StoredPreferenceRecord, "key">;
@@ -27,6 +29,13 @@ class ReaderDexieDb extends Dexie {
       entryBodies: "id",
       preferences: "key",
     });
+    this.version(2).stores({
+      sources: "id, title, feed_url",
+      nodes: "id, slug, kind, name",
+      entries: "id, source_id, published_at, unseen, unread, favorite, read_later",
+      entryBodies: "id",
+      preferences: "key",
+    });
   }
 }
 
@@ -34,6 +43,8 @@ const DEFAULT_PREFS: CachedReaderPreferences = {
   badgeMode: "unseen",
   collapseDuplicates: false,
   theme: "system",
+  layoutMode: "list",
+  customCss: "",
 };
 
 export function createDexieStorageRepository(dbName?: string): ReaderStorageRepository {
@@ -61,11 +72,43 @@ export function createDexieStorageRepository(dbName?: string): ReaderStorageRepo
       });
     },
 
+    async getNodes() {
+      const all = await db.nodes.toArray();
+      return all.sort((a, b) => a.name.localeCompare(b.name));
+    },
+
+    async putNodes(nodes) {
+      await db.transaction("rw", db.nodes, async () => {
+        await db.nodes.clear();
+        if (nodes.length > 0) {
+          await db.nodes.bulkPut([...nodes]);
+        }
+      });
+    },
+
+    async deleteNode(nodeId) {
+      await db.nodes.delete(nodeId);
+    },
+
     async getEntries(filter) {
       let entries = filter?.sourceId
         ? await db.entries.where("source_id").equals(filter.sourceId).toArray()
         : await db.entries.toArray();
 
+      if (filter?.nodeId) {
+        const targetNodeId = filter.nodeId;
+        entries = entries.filter((e) => e.node_ids?.includes(targetNodeId));
+      }
+      if (filter?.favorite !== undefined) {
+        entries = entries.filter((e) => e.favorite === filter.favorite);
+      }
+      if (filter?.readLater !== undefined) {
+        entries = entries.filter((e) => e.read_later === filter.readLater);
+      }
+      if (filter?.minRating !== undefined && filter.minRating !== null) {
+        const min = filter.minRating;
+        entries = entries.filter((e) => (e.rating ?? 0) >= min);
+      }
       if (filter?.onlyUnread) {
         entries = entries.filter((e) => e.unread);
       }
@@ -122,11 +165,13 @@ export function createDexieStorageRepository(dbName?: string): ReaderStorageRepo
       await db.transaction(
         "rw",
         db.sources,
+        db.nodes,
         db.entries,
         db.entryBodies,
         db.preferences,
         async () => {
           await db.sources.clear();
+          await db.nodes.clear();
           await db.entries.clear();
           await db.entryBodies.clear();
           await db.preferences.clear();

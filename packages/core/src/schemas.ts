@@ -38,6 +38,182 @@ export type MediaType = z.infer<typeof MediaTypeSchema>;
 export const BadgeModeSchema = z.enum(["unseen", "unread"]);
 export type BadgeMode = z.infer<typeof BadgeModeSchema>;
 
+export const ThemeModeSchema = z.enum(["light", "dark", "system"]);
+export type ThemeMode = z.infer<typeof ThemeModeSchema>;
+
+export const LayoutModeSchema = z.enum(["list", "card", "magazine"]);
+export type LayoutMode = z.infer<typeof LayoutModeSchema>;
+
+export const PollStrategySchema = z.enum(["feed", "synthetic_html"]);
+export type PollStrategy = z.infer<typeof PollStrategySchema>;
+
+export const NodeKindSchema = z.enum(["tag", "folder", "smart_view"]);
+export type NodeKind = z.infer<typeof NodeKindSchema>;
+
+export const NodeItemSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string().min(1),
+  slug: z.string().min(1),
+  kind: NodeKindSchema,
+  color: z.string().nullable().optional(),
+  icon: z.string().nullable().optional(),
+  parent_node_ids: z.array(z.string().uuid()).default([]),
+  unseen_count: z.number().int().nonnegative().optional(),
+  unread_count: z.number().int().nonnegative().optional(),
+  source_count: z.number().int().nonnegative().optional(),
+  entry_count: z.number().int().nonnegative().optional(),
+  sync_seq: z.number().int().nonnegative(),
+});
+export type NodeItem = z.infer<typeof NodeItemSchema>;
+
+export const CreateNodeRequestSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  kind: NodeKindSchema.default("tag"),
+  color: z.string().trim().max(32).nullable().optional(),
+  icon: z.string().trim().max(32).nullable().optional(),
+  parent_node_ids: z.array(z.string().uuid()).max(20).optional(),
+});
+export type CreateNodeRequest = z.infer<typeof CreateNodeRequestSchema>;
+
+export const UpdateNodeRequestSchema = z
+  .object({
+    name: z.string().trim().min(1).max(100).optional(),
+    kind: NodeKindSchema.optional(),
+    color: z.string().trim().max(32).nullable().optional(),
+    icon: z.string().trim().max(32).nullable().optional(),
+    parent_node_ids: z.array(z.string().uuid()).max(20).optional(),
+  })
+  .refine(
+    (d) =>
+      d.name !== undefined ||
+      d.kind !== undefined ||
+      d.color !== undefined ||
+      d.icon !== undefined ||
+      d.parent_node_ids !== undefined,
+    { message: "At least one node field must be provided" },
+  );
+export type UpdateNodeRequest = z.infer<typeof UpdateNodeRequestSchema>;
+
+export const AttachNodeRequestSchema = z.object({
+  node_id: z.string().uuid(),
+});
+export type AttachNodeRequest = z.infer<typeof AttachNodeRequestSchema>;
+
+export const FilterRuleTypeSchema = z.enum(["allow", "block"]);
+export type FilterRuleType = z.infer<typeof FilterRuleTypeSchema>;
+
+export const FilterMatchFieldSchema = z.enum([
+  "title",
+  "summary",
+  "content",
+  "url",
+  "author",
+  "title_and_summary",
+  "any",
+]);
+export type FilterMatchField = z.infer<typeof FilterMatchFieldSchema>;
+
+export const FilterRuleSchema = z.object({
+  id: z.string().uuid(),
+  source_id: z.string().uuid().nullable().optional(),
+  rule_type: FilterRuleTypeSchema,
+  match_field: FilterMatchFieldSchema,
+  pattern: z.string().min(1),
+  is_regex: z.boolean(),
+  created_at: z.string().datetime(),
+  updated_at: z.string().datetime().optional(),
+  sync_seq: z.number().int().nonnegative(),
+});
+export type FilterRule = z.infer<typeof FilterRuleSchema>;
+
+export const CreateFilterRuleRequestSchema = z.object({
+  source_id: z.string().uuid().nullable().optional(),
+  rule_type: FilterRuleTypeSchema,
+  match_field: FilterMatchFieldSchema.default("title_and_summary"),
+  pattern: z.string().trim().min(1).max(300),
+  is_regex: z.boolean().default(false),
+});
+export type CreateFilterRuleRequest = z.infer<typeof CreateFilterRuleRequestSchema>;
+
+export const UpdateFilterRuleRequestSchema = z
+  .object({
+    source_id: z.string().uuid().nullable().optional(),
+    rule_type: FilterRuleTypeSchema.optional(),
+    match_field: FilterMatchFieldSchema.optional(),
+    pattern: z.string().trim().min(1).max(300).optional(),
+    is_regex: z.boolean().optional(),
+  })
+  .refine(
+    (d) =>
+      d.source_id !== undefined ||
+      d.rule_type !== undefined ||
+      d.match_field !== undefined ||
+      d.pattern !== undefined ||
+      d.is_regex !== undefined,
+    { message: "At least one filter rule field must be provided" },
+  );
+export type UpdateFilterRuleRequest = z.infer<typeof UpdateFilterRuleRequestSchema>;
+
+export const AnnotationItemSchema = z.object({
+  id: z.string().uuid(),
+  entry_id: z.string().uuid(),
+  quote_text: z.string().nullable().optional(),
+  note_markdown: z.string(),
+  version: z.number().int().positive(),
+  sync_seq: z.number().int().nonnegative(),
+  created_at: z.string().datetime(),
+  updated_at: z.string().datetime(),
+});
+export type AnnotationItem = z.infer<typeof AnnotationItemSchema>;
+
+export const CreateAnnotationRequestSchema = z.object({
+  quote_text: z.string().trim().max(4000).nullable().optional(),
+  note_markdown: z.string().trim().min(1).max(20_000),
+});
+export type CreateAnnotationRequest = z.infer<typeof CreateAnnotationRequestSchema>;
+
+export const UpdateAnnotationRequestSchema = z.object({
+  quote_text: z.string().trim().max(4000).nullable().optional(),
+  note_markdown: z.string().trim().min(1).max(20_000),
+  base_version: z.number().int().positive().optional(),
+});
+export type UpdateAnnotationRequest = z.infer<typeof UpdateAnnotationRequestSchema>;
+
+export const UserPreferencesSchema = z.object({
+  badge_mode: BadgeModeSchema,
+  theme_mode: ThemeModeSchema,
+  layout_mode: LayoutModeSchema,
+  custom_css: z.string().max(32_000),
+});
+export type UserPreferences = z.infer<typeof UserPreferencesSchema>;
+
+export const UpdateUserPreferencesRequestSchema = z
+  .object({
+    badge_mode: BadgeModeSchema.optional(),
+    theme_mode: ThemeModeSchema.optional(),
+    layout_mode: LayoutModeSchema.optional(),
+    custom_css: z.string().max(32_000).optional(),
+  })
+  .refine(
+    (d) =>
+      d.badge_mode !== undefined ||
+      d.theme_mode !== undefined ||
+      d.layout_mode !== undefined ||
+      d.custom_css !== undefined,
+    { message: "At least one preference field must be provided" },
+  );
+export type UpdateUserPreferencesRequest = z.infer<typeof UpdateUserPreferencesRequestSchema>;
+
+export const DiscoveredFeedCandidateSchema = z.object({
+  feed_url: z.string().url(),
+  title: z.string().min(1),
+  kind: z.string().min(1),
+  site_url: z.string().nullable().optional(),
+  poll_strategy: PollStrategySchema.default("feed"),
+  is_synthetic: z.boolean().default(false),
+});
+export type DiscoveredFeedCandidate = z.infer<typeof DiscoveredFeedCandidateSchema>;
+
 export const SourceKindSchema = z.enum([
   "rss",
   "atom",
@@ -88,6 +264,8 @@ export const SourceItemSchema = z.object({
   consecutive_failures: z.number().int().nonnegative(),
   last_error: z.string().nullable().optional(),
   exclude_shorts: z.boolean(),
+  poll_strategy: PollStrategySchema.optional(),
+  node_ids: z.array(z.string().uuid()).optional(),
   unseen_count: z.number().int().nonnegative().optional(),
   unread_count: z.number().int().nonnegative().optional(),
   sync_seq: z.number().int().nonnegative(),
@@ -98,6 +276,8 @@ export const CreateSourceRequestSchema = z.object({
   feed_url: z.string().url(),
   title: z.string().trim().min(1).max(300).optional(),
   exclude_shorts: z.boolean().default(true),
+  poll_strategy: PollStrategySchema.default("feed"),
+  node_ids: z.array(z.string().uuid()).max(20).optional(),
   poll_now: z.boolean().default(true),
 });
 export type CreateSourceRequest = z.infer<typeof CreateSourceRequestSchema>;
@@ -154,6 +334,8 @@ export const EntryMetadataSchema = z.object({
   playback_speed: z.number().positive().optional(),
   completed: z.boolean().optional(),
   node_ids: z.array(z.string().uuid()).optional(),
+  annotation_count: z.number().int().nonnegative().optional(),
+  matched_allow_rules: z.array(z.string()).optional(),
   sync_seq: z.number().int().nonnegative(),
 });
 export type EntryMetadata = z.infer<typeof EntryMetadataSchema>;
@@ -205,8 +387,10 @@ export type DeltaQuery = z.infer<typeof DeltaQuerySchema>;
 
 export const SaveUrlRequestSchema = z.object({
   url: z.string().url(),
-  node_ids: z.array(z.string().uuid()).optional(),
+  title: z.string().trim().min(1).max(300).optional(),
+  node_ids: z.array(z.string().uuid()).max(20).optional(),
   read_later: z.boolean().default(true),
+  note_markdown: z.string().trim().max(20_000).optional(),
 });
 export type SaveUrlRequest = z.infer<typeof SaveUrlRequestSchema>;
 
@@ -217,6 +401,22 @@ export type DiscoverSourceRequest = z.infer<typeof DiscoverSourceRequestSchema>;
 
 export const EntriesQuerySchema = z.object({
   source_id: z.string().uuid().optional(),
+  node_id: z.string().uuid().optional(),
+  favorite: z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional(),
+  read_later: z
+    .enum(["true", "false"])
+    .transform((v) => v === "true")
+    .optional(),
+  min_rating: z.coerce.number().int().min(1).max(5).optional(),
+  q: z
+    .string()
+    .trim()
+    .max(300)
+    .transform((v) => (v.length > 0 ? v : undefined))
+    .optional(),
   only_unread: z
     .enum(["true", "false"])
     .transform((v) => v === "true")
@@ -245,13 +445,15 @@ export const UpdateEntryStateRequestSchema = z
     unread: z.boolean().optional(),
     favorite: z.boolean().optional(),
     read_later: z.boolean().optional(),
+    rating: z.number().int().min(1).max(5).nullable().optional(),
   })
   .refine(
     (data) =>
       data.unseen !== undefined ||
       data.unread !== undefined ||
       data.favorite !== undefined ||
-      data.read_later !== undefined,
+      data.read_later !== undefined ||
+      data.rating !== undefined,
     { message: "At least one state field must be provided" },
   );
 export type UpdateEntryStateRequest = z.infer<typeof UpdateEntryStateRequestSchema>;

@@ -1,4 +1,5 @@
-import type { EntryMetadata } from "@reader/core";
+import type { EntryMetadata, LayoutMode, NodeItem } from "@reader/core";
+import type React from "react";
 import { useEffect, useRef } from "react";
 import { formatRelativeTime } from "../reader-logic.ts";
 
@@ -6,8 +7,12 @@ export type EntryFilterMode = "all" | "unread" | "unseen";
 
 interface EntryListProps {
   entries: EntryMetadata[];
+  nodes: NodeItem[];
   selectedEntryId: string | null;
   filterMode: EntryFilterMode;
+  layoutMode: LayoutMode;
+  searchQuery: string;
+  searchInputRef: React.RefObject<HTMLInputElement | null>;
   collapseDuplicates: boolean;
   loading: boolean;
   hasMore: boolean;
@@ -17,6 +22,8 @@ interface EntryListProps {
   badgeLabel: string;
   onOpenMobileSidebar: () => void;
   onChangeFilterMode: (mode: EntryFilterMode) => void;
+  onChangeLayoutMode: (mode: LayoutMode) => void;
+  onChangeSearchQuery: (q: string) => void;
   onToggleCollapseDuplicates: () => void;
   onRefreshAll: () => Promise<void>;
   onLoadMore: () => Promise<void>;
@@ -28,8 +35,12 @@ interface EntryListProps {
 
 export function EntryList({
   entries,
+  nodes,
   selectedEntryId,
   filterMode,
+  layoutMode,
+  searchQuery,
+  searchInputRef,
   collapseDuplicates,
   loading,
   hasMore,
@@ -39,6 +50,8 @@ export function EntryList({
   badgeLabel,
   onOpenMobileSidebar,
   onChangeFilterMode,
+  onChangeLayoutMode,
+  onChangeSearchQuery,
   onToggleCollapseDuplicates,
   onRefreshAll,
   onLoadMore,
@@ -52,6 +65,8 @@ export function EntryList({
   const seenVisibleIds = useRef<Set<string>>(new Set());
   const pendingSeenBatch = useRef<Set<string>>(new Set());
   const flushTimer = useRef<number | null>(null);
+
+  const nodeById = new Map(nodes.map((n) => [n.id, n]));
 
   // Viewport scroll-past observer (FR-104):
   // Marks an entry unseen -> false ONLY once it has entered and then scrolled past the top edge.
@@ -173,7 +188,36 @@ export function EntryList({
           </button>
         </div>
 
-        {/* Chronological filters & duplicate cluster toggle */}
+        {/* Full-text search across titles, bodies, URLs, tags & notes (FR-203) */}
+        <div className="relative flex items-center">
+          <input
+            ref={searchInputRef}
+            type="search"
+            value={searchQuery}
+            onChange={(e) => onChangeSearchQuery(e.target.value)}
+            placeholder="Search titles, text, tags, notes… (/)"
+            aria-label="Search entries"
+            className="w-full rounded-md border px-2.5 py-1.5 text-xs outline-none"
+            style={{
+              backgroundColor: "var(--bg-primary)",
+              borderColor: "var(--border-subtle)",
+              color: "var(--text-primary)",
+            }}
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => onChangeSearchQuery("")}
+              aria-label="Clear search"
+              className="absolute right-2 text-xs"
+              style={{ color: "var(--text-muted)" }}
+            >
+              ✕
+            </button>
+          )}
+        </div>
+
+        {/* Chronological filters, layout switcher & duplicate cluster toggle */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <div
             className="inline-flex rounded-md p-0.5"
@@ -184,7 +228,7 @@ export function EntryList({
                 key={mode}
                 type="button"
                 onClick={() => onChangeFilterMode(mode)}
-                className="rounded px-2.5 py-1 font-medium capitalize"
+                className="rounded px-2 py-0.5 font-medium capitalize"
                 style={
                   filterMode === mode
                     ? { backgroundColor: "var(--bg-surface)", color: "var(--text-primary)" }
@@ -196,18 +240,42 @@ export function EntryList({
             ))}
           </div>
 
-          <label
-            className="inline-flex cursor-pointer items-center gap-1.5 select-none"
-            style={{ color: "var(--text-secondary)" }}
-          >
-            <input
-              type="checkbox"
-              checked={collapseDuplicates}
-              onChange={onToggleCollapseDuplicates}
-              className="accent-sky-600"
-            />
-            <span>Cluster duplicates</span>
-          </label>
+          <div className="flex items-center gap-2">
+            <div
+              className="inline-flex rounded-md p-0.5"
+              style={{ backgroundColor: "var(--bg-elevated)" }}
+              title="Stream layout"
+            >
+              {(["list", "card", "magazine"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => onChangeLayoutMode(mode)}
+                  className="rounded px-1.5 py-0.5 text-[11px] font-medium capitalize"
+                  style={
+                    layoutMode === mode
+                      ? { backgroundColor: "var(--bg-surface)", color: "var(--text-primary)" }
+                      : { color: "var(--text-secondary)" }
+                  }
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+
+            <label
+              className="inline-flex cursor-pointer items-center gap-1 select-none"
+              style={{ color: "var(--text-secondary)" }}
+            >
+              <input
+                type="checkbox"
+                checked={collapseDuplicates}
+                onChange={onToggleCollapseDuplicates}
+                className="accent-sky-600"
+              />
+              <span>Cluster</span>
+            </label>
+          </div>
         </div>
       </header>
 
@@ -217,12 +285,28 @@ export function EntryList({
           <div className="p-6 text-center text-sm" style={{ color: "var(--text-muted)" }}>
             {loading
               ? "Loading chronological stream…"
-              : "No entries match this view. Subscribe to a feed or import an OPML file to start reading."}
+              : searchQuery
+                ? `No entries matched "${searchQuery}".`
+                : "No entries match this view. Subscribe to a feed or save a URL to start reading."}
           </div>
         ) : (
-          <ul className="divide-y" style={{ borderColor: "var(--border-subtle)" }}>
+          <ul
+            className={
+              layoutMode === "list"
+                ? "divide-y"
+                : layoutMode === "card"
+                  ? "space-y-2.5 p-2.5"
+                  : "space-y-3 p-3"
+            }
+            style={{ borderColor: "var(--border-subtle)" }}
+          >
             {entries.map((entry) => {
               const isSelected = entry.id === selectedEntryId;
+              const entryNodes = (entry.node_ids ?? [])
+                .map((id) => nodeById.get(id))
+                .filter((n): n is NodeItem => n !== undefined);
+              const isHighlighted = (entry.matched_allow_rules?.length ?? 0) > 0;
+
               return (
                 <li
                   key={entry.id}
@@ -235,13 +319,27 @@ export function EntryList({
                       itemRefs.current.delete(entry.id);
                     }
                   }}
-                  className="transition-colors"
+                  className={
+                    layoutMode === "list"
+                      ? "transition-colors"
+                      : "rounded-xl border shadow-xs transition-colors"
+                  }
                   style={{
-                    backgroundColor: isSelected ? "var(--bg-selected)" : "var(--bg-surface)",
-                    borderColor: "var(--border-subtle)",
+                    backgroundColor: isSelected
+                      ? "var(--bg-selected)"
+                      : isHighlighted
+                        ? "var(--highlight-bg)"
+                        : "var(--bg-surface)",
+                    borderColor: isHighlighted ? "var(--highlight-border)" : "var(--border-subtle)",
                   }}
                 >
-                  <div className="flex flex-col gap-1.5 px-3.5 py-3">
+                  <div
+                    className={
+                      layoutMode === "magazine"
+                        ? "flex flex-col gap-2 px-4 py-4"
+                        : "flex flex-col gap-1.5 px-3.5 py-3"
+                    }
+                  >
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <div className="flex min-w-0 items-center gap-1.5">
                         {entry.unseen ? (
@@ -274,6 +372,31 @@ export function EntryList({
                             +{entry.duplicate_count} dup
                           </span>
                         ) : null}
+                        {entry.favorite && (
+                          <span
+                            title="Favorite"
+                            style={{ color: "var(--star-color)" }}
+                            className="shrink-0 text-xs"
+                          >
+                            ★
+                          </span>
+                        )}
+                        {entry.read_later && (
+                          <span title="Read Later" className="shrink-0 text-[11px]">
+                            🔖
+                          </span>
+                        )}
+                        {entry.rating ? (
+                          <span
+                            className="shrink-0 rounded px-1 text-[10px] font-semibold"
+                            style={{
+                              backgroundColor: "var(--bg-elevated)",
+                              color: "var(--star-color)",
+                            }}
+                          >
+                            {entry.rating}★
+                          </span>
+                        ) : null}
                       </div>
                       <time
                         dateTime={entry.published_at}
@@ -290,24 +413,78 @@ export function EntryList({
                       className="text-left"
                     >
                       <h2
-                        className={`text-sm leading-snug ${
-                          entry.unread ? "font-semibold" : "font-normal"
-                        }`}
+                        className={`${
+                          layoutMode === "magazine"
+                            ? "text-base leading-snug"
+                            : "text-sm leading-snug"
+                        } ${entry.unread ? "font-semibold" : "font-normal"}`}
                         style={{
                           color: entry.unread ? "var(--text-primary)" : "var(--text-muted)",
                         }}
                       >
                         {entry.title}
                       </h2>
-                      {entry.summary && (
+                      {entry.summary && layoutMode !== "list" && (
                         <p
-                          className="mt-1 line-clamp-2 text-xs leading-relaxed"
+                          className={`mt-1 text-xs leading-relaxed ${
+                            layoutMode === "magazine" ? "line-clamp-4" : "line-clamp-2"
+                          }`}
+                          style={{ color: "var(--text-secondary)" }}
+                        >
+                          {entry.summary}
+                        </p>
+                      )}
+                      {entry.summary && layoutMode === "list" && (
+                        <p
+                          className="mt-1 line-clamp-1 text-xs leading-relaxed"
                           style={{ color: "var(--text-secondary)" }}
                         >
                           {entry.summary}
                         </p>
                       )}
                     </button>
+
+                    {/* Graph Tags & Highlight Badges */}
+                    {(entryNodes.length > 0 ||
+                      isHighlighted ||
+                      (entry.annotation_count ?? 0) > 0) && (
+                      <div className="flex flex-wrap items-center gap-1">
+                        {entryNodes.map((node) => (
+                          <span
+                            key={node.id}
+                            className="rounded-full px-2 py-0.5 text-[10px] font-medium"
+                            style={{
+                              backgroundColor: "var(--tag-bg)",
+                              color: "var(--tag-text)",
+                            }}
+                          >
+                            #{node.name}
+                          </span>
+                        ))}
+                        {isHighlighted && (
+                          <span
+                            className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                            style={{
+                              backgroundColor: "var(--accent-soft)",
+                              color: "var(--accent)",
+                            }}
+                          >
+                            Matched: {entry.matched_allow_rules?.join(", ")}
+                          </span>
+                        )}
+                        {(entry.annotation_count ?? 0) > 0 && (
+                          <span
+                            className="rounded-full px-2 py-0.5 text-[10px] font-medium"
+                            style={{
+                              backgroundColor: "var(--bg-elevated)",
+                              color: "var(--text-secondary)",
+                            }}
+                          >
+                            📝 {entry.annotation_count}
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     <div className="mt-0.5 flex items-center justify-between gap-2 text-xs">
                       <div className="flex items-center gap-2">
@@ -383,7 +560,7 @@ export function EntryList({
         }}
       >
         <span>Chronological (newest first)</span>
-        <span>J/K nav · M read · S star · V open</span>
+        <span>J/K nav · M read · S star · L later · 1-5 rate · / search</span>
       </div>
     </section>
   );

@@ -8,7 +8,7 @@
     "db:migrate": "tsx src/migrate.ts",
     "build": "tsc -p tsconfig.json --noEmit false",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test src/*.test.ts src/http/*.test.ts src/parser/*.test.ts src/ingestion/feeds/*.test.ts"
+    "test": "node --test src/*.test.ts src/http/*.test.ts src/parser/*.test.ts src/graph/*.test.ts src/ingestion/feeds/*.test.ts src/ingestion/discovery/*.test.ts"
   },
   "dependencies": {
     "@hono/node-server": "^1.13.8",

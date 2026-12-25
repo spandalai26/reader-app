@@ -1,6 +1,8 @@
 import type { Pool } from "pg";
-import { MAX_FEED_BYTES, type SsrfHttpClient } from "../../http/ssrf-client.ts";
+import { type EvaluableFilterRule, evaluateFilterRules } from "../../graph/filter-rules.ts";
+import { MAX_FEED_BYTES, MAX_HTML_BYTES, type SsrfHttpClient } from "../../http/ssrf-client.ts";
 import { type ParsedFeedItem, parseFeedDocument } from "../../parser/feed-parser.ts";
+import { extractSyntheticFeedFromHtml } from "../discovery/discover.ts";
 
 export const MIN_POLL_INTERVAL_SEC = 300; // 5 minutes (high-frequency news)
 export const MEDIUM_HIGH_POLL_INTERVAL_SEC = 600; // 10 minutes
@@ -21,6 +23,7 @@ export interface SourceRow {
   poll_interval_sec: number;
   consecutive_failures: number;
   exclude_shorts: boolean;
+  poll_strategy: "feed" | "synthetic_html";
 }
 
 export interface PollSourceResult {
@@ -29,6 +32,7 @@ export interface PollSourceResult {
   insertedCount: number;
   updatedCount: number;
   filteredShortsCount: number;
+  filteredRulesCount: number;
   nextPollIntervalSec: number;
   errorMessage?: string;
 }
@@ -198,7 +202,8 @@ export async function pollSourceById(
   const now = options.now ?? new Date();
   const sourceRes = await pool.query<SourceRow>(
     `SELECT id, user_id, kind, title, site_url, feed_url, etag, last_modified,
-            poll_interval_sec, consecutive_failures, exclude_shorts
+            poll_interval_sec, consecutive_failures, exclude_shorts,
+            COALESCE(poll_strategy, 'feed') AS poll_strategy
        FROM sources
       WHERE id = $1 AND deleted_at IS NULL
       LIMIT 1`,
@@ -213,15 +218,18 @@ export async function pollSourceById(
       insertedCount: 0,
       updatedCount: 0,
       filteredShortsCount: 0,
+      filteredRulesCount: 0,
       nextPollIntervalSec: DEFAULT_POLL_INTERVAL_SEC,
     };
   }
 
   try {
+    const isSynthetic = source.poll_strategy === "synthetic_html";
     const response = await httpClient.fetch(source.feed_url, {
       etag: source.etag,
       lastModified: source.last_modified,
-      maxBytes: MAX_FEED_BYTES,
+      maxBytes: isSynthetic ? MAX_HTML_BYTES : MAX_FEED_BYTES,
+      ...(isSynthetic ? { accept: "text/html, application/xhtml+xml;q=0.9, */*;q=0.5" } : {}),
     });
 
     if (response.notModified) {
@@ -244,6 +252,7 @@ export async function pollSourceById(
         insertedCount: 0,
         updatedCount: 0,
         filteredShortsCount: 0,
+        filteredRulesCount: 0,
         nextPollIntervalSec: nextInterval,
       };
     }
@@ -252,18 +261,60 @@ export async function pollSourceById(
       throw new Error(`Feed returned HTTP ${response.status}`);
     }
 
-    const parsed = parseFeedDocument(response.body, response.finalUrl, { now });
+    const parsed = isSynthetic
+      ? extractSyntheticFeedFromHtml(response.body.toString("utf8"), response.finalUrl, { now })
+      : parseFeedDocument(response.body, response.finalUrl, { now });
+
+    // Load active global + per-source keyword/URL allowlist & blocklist rules (FR-202)
+    const rulesRes = await pool.query<EvaluableFilterRule>(
+      `SELECT id, source_id, rule_type, match_field, pattern, is_regex
+         FROM filter_rules
+        WHERE user_id = $1
+          AND deleted_at IS NULL
+          AND (source_id IS NULL OR source_id = $2)`,
+      [source.user_id, source.id],
+    );
+    const activeRules = rulesRes.rows;
 
     let insertedCount = 0;
     let updatedCount = 0;
     let filteredShortsCount = 0;
+    let filteredRulesCount = 0;
 
     for (const item of parsed.items) {
       if (source.exclude_shorts && item.isShort) {
         filteredShortsCount += 1;
         continue;
       }
-      const outcome = await upsertParsedItem(pool, source, item);
+
+      let itemToSave = item;
+      if (activeRules.length > 0) {
+        const evalResult = evaluateFilterRules(
+          {
+            title: item.title,
+            summary: item.summary,
+            contentText: item.contentText,
+            canonicalUrl: item.canonicalUrl,
+            author: item.author,
+          },
+          activeRules,
+        );
+        if (evalResult.blocked) {
+          filteredRulesCount += 1;
+          continue;
+        }
+        if (evalResult.matchedAllowRules.length > 0) {
+          itemToSave = {
+            ...item,
+            metadata: {
+              ...item.metadata,
+              matched_allow_rules: evalResult.matchedAllowRules,
+            },
+          };
+        }
+      }
+
+      const outcome = await upsertParsedItem(pool, source, itemToSave);
       if (outcome.inserted) {
         insertedCount += 1;
       } else {
@@ -276,6 +327,7 @@ export async function pollSourceById(
       now,
     );
 
+    const nextKind = isSynthetic ? "manual_url" : parsed.kind;
     const nextTitle =
       source.title === source.feed_url && parsed.title ? parsed.title : source.title;
     const nextSiteUrl = source.site_url ?? parsed.siteUrl;
@@ -297,7 +349,7 @@ export async function pollSourceById(
         WHERE id = $1`,
       [
         source.id,
-        parsed.kind,
+        nextKind,
         nextTitle,
         nextSiteUrl,
         response.etag,
@@ -313,6 +365,7 @@ export async function pollSourceById(
       insertedCount,
       updatedCount,
       filteredShortsCount,
+      filteredRulesCount,
       nextPollIntervalSec: adaptiveInterval,
     };
   } catch (err) {
@@ -337,6 +390,7 @@ export async function pollSourceById(
       insertedCount: 0,
       updatedCount: 0,
       filteredShortsCount: 0,
+      filteredRulesCount: 0,
       nextPollIntervalSec: backoffSec,
       errorMessage,
     };
